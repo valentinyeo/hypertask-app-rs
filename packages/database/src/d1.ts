@@ -1,5 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle";
+import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -8,11 +9,14 @@ import {
   databaseSchemaFile,
 } from "./migrations.js";
 import { RunLogLayer } from "./run-log-vendor.js";
-import { DatabaseVendor, makeD1Resource } from "./vendor.js";
+import { DatabaseVendor } from "./vendor.js";
+import type { DatabaseVendorResource } from "./vendor.js";
 
 export interface D1Options {
   readonly id: string;
 }
+
+const d1Resource = Data.tagged<DatabaseVendorResource>("D1");
 
 const makeD1Vendor = Effect.fn("makeD1Vendor")(function* makeD1Vendor({
   id,
@@ -25,7 +29,7 @@ const makeD1Vendor = Effect.fn("makeD1Vendor")(function* makeD1Vendor({
 
   const database = yield* Cloudflare.D1.Database(`${id}-d1`, { migrations });
 
-  return makeD1Resource({ database });
+  return d1Resource({ database });
 });
 
 export const D1Vendor = (options: D1Options) =>
