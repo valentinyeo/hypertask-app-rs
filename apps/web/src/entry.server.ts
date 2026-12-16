@@ -1,5 +1,13 @@
-import { health } from "@hypertask-analytics/core";
-import { Effect, Schema } from "effect";
+import { AppConfig, health } from "@hypertask-analytics/core";
+import type {
+  JwksFetcher,
+  PublisherVerifyOptions,
+} from "@hypertask-analytics/core/auth/cloudflare-access";
+import {
+  AnalyticsStore,
+  AnalyticsStoreMemory,
+} from "@hypertask-analytics/database/analytics-store";
+import { Effect, Layer, ManagedRuntime, Schema } from "effect";
 import { HtmlServer } from "effect/ui/html";
 import overviewEffectUiAssets from "virtual:overview-effect-ui-assets";
 
@@ -9,6 +17,7 @@ import {
   overviewHandoffId,
   overviewRootId,
 } from "./client/overview/model.js";
+import { routeAnalyticsRequest } from "./server/analytics-handlers.js";
 
 const EffectUiAssets = Schema.Struct({
   entryScript: Schema.String,
@@ -64,14 +73,58 @@ const renderHome = Effect.fn("website.renderHome")(function* renderHome() {
   });
 });
 
+export interface WebsiteHandlerOptions {
+  readonly accessPolicyAud?: string | undefined;
+  readonly accessTeamDomain?: string | undefined;
+  readonly jwksFetcher?: JwksFetcher | undefined;
+  readonly nowEpochSec?: number | undefined;
+  readonly rollupPublisherClientId?: string | undefined;
+  readonly rollupPublisherToken?: string | undefined;
+  readonly storeLayer?: Layer.Layer<AnalyticsStore> | undefined;
+}
+
+const hasAccessConfigOverrides = (options: WebsiteHandlerOptions) =>
+  options.accessPolicyAud !== undefined ||
+  options.accessTeamDomain !== undefined ||
+  options.rollupPublisherClientId !== undefined ||
+  options.rollupPublisherToken !== undefined;
+
+const configLayerFor = (options: WebsiteHandlerOptions) =>
+  hasAccessConfigOverrides(options)
+    ? AppConfig.configLayer({
+        accessPolicyAud: options.accessPolicyAud ?? "",
+        accessTeamDomain: options.accessTeamDomain ?? "",
+        appEnv: "development",
+        rollupPublisherClientId: options.rollupPublisherClientId ?? "",
+        rollupPublisherToken: options.rollupPublisherToken ?? "",
+      })
+    : AppConfig.layer;
+
 const renderRequest = Effect.fn("website.renderRequest")(
-  function* renderRequest(request: Request) {
+  function* renderRequest(request: Request, options: WebsiteHandlerOptions) {
     const { pathname } = new URL(request.url);
 
     if (pathname === "/api/health") {
       const payload = yield* health.handler({});
 
       return Response.json(payload);
+    }
+
+    if (
+      pathname === "/api/rollup/daily" ||
+      pathname.startsWith("/api/analytics/")
+    ) {
+      const config = yield* AppConfig;
+      const authOptions = {
+        audience: config.accessPolicyAud,
+        jwksFetcher: options.jwksFetcher,
+        nowEpochSec: options.nowEpochSec,
+        publisherClientId: config.rollupPublisherClientId,
+        publisherToken: config.rollupPublisherToken,
+        teamDomain: config.accessTeamDomain,
+      } satisfies PublisherVerifyOptions;
+
+      return yield* routeAnalyticsRequest(request, authOptions);
     }
 
     if (pathname === "/" || pathname === "/index.html") {
@@ -82,9 +135,23 @@ const renderRequest = Effect.fn("website.renderRequest")(
   }
 );
 
+export const createWebsiteHandler = (options: WebsiteHandlerOptions = {}) => {
+  const storeLayer = options.storeLayer ?? AnalyticsStoreMemory;
+  const runtime = ManagedRuntime.make(
+    Layer.mergeAll(storeLayer, configLayerFor(options))
+  );
+
+  return {
+    fetch: (request: Request) =>
+      runtime.runPromise(renderRequest(request, options)),
+  };
+};
+
+const defaultWebsite = createWebsiteHandler();
+
 export const prerenderPaths = ["/"];
 
 export const createWebsiteFetch = (request: Request) =>
-  Effect.runPromise(renderRequest(request));
+  defaultWebsite.fetch(request);
 
 export default { fetch: createWebsiteFetch };
