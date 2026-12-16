@@ -5,8 +5,10 @@ import type {
   PublisherVerifyOptions,
 } from "@hypertask-analytics/core/auth/cloudflare-access";
 import { verifyAccessRequest } from "@hypertask-analytics/core/auth/cloudflare-access";
-import type { AnalyticsStore } from "@hypertask-analytics/database/analytics-store";
-import { AnalyticsStoreMemory } from "@hypertask-analytics/database/analytics-store";
+import {
+  AnalyticsStore,
+  AnalyticsStoreMemory,
+} from "@hypertask-analytics/database/analytics-store";
 import { Effect, Layer, ManagedRuntime, Schema } from "effect";
 import { HtmlServer } from "effect/ui/html";
 import overviewEffectUiAssets from "virtual:overview-effect-ui-assets";
@@ -265,6 +267,7 @@ const renderCustomersRoute = Effect.fn("website.renderCustomersRoute")(
     const groupBy = parseCustomerGroup(searchParams.get("group"));
     const search = searchParams.get("q") ?? "";
     const { customers, date } = yield* loadCustomersData();
+
     const html = yield* renderCustomersPage({
       customers,
       date,
