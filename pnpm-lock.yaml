@@ -206,6 +206,9 @@ importers:
       '@effect/tsgo':
         specifier: 0.74.1
         version: 0.74.1
+      '@hypertask-analytics/core':
+        specifier: workspace:*
+        version: link:packages/core
       '@oxlint/plugins':
         specifier: 1.96.0
         version: 1.96.0

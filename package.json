@@ -34,6 +34,7 @@
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
     "@effect/tsgo": "0.74.1",
+    "@hypertask-analytics/core": "workspace:*",
     "@oxlint/plugins": "1.96.0",
     "@types/node": "24.19.4",
     "@yielded/effect-tsrs": "0.2.3",

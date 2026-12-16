@@ -44,6 +44,21 @@
       "import": "./dist/app-config.js",
       "default": "./dist/app-config.js"
     },
+    "./collector/build-rollup": {
+      "types": "./src/collector/build-rollup.ts",
+      "import": "./dist/collector/build-rollup.js",
+      "default": "./dist/collector/build-rollup.js"
+    },
+    "./collector/exclusions": {
+      "types": "./src/collector/exclusions.ts",
+      "import": "./dist/collector/exclusions.js",
+      "default": "./dist/collector/exclusions.js"
+    },
+    "./collector/sources": {
+      "types": "./src/collector/sources.ts",
+      "import": "./dist/collector/sources.js",
+      "default": "./dist/collector/sources.js"
+    },
     "./contracts": {
       "types": "./src/contracts.ts",
       "import": "./dist/contracts.js",
