@@ -35,8 +35,15 @@ export const ListRecentRunsInputSchema = Schema.Struct({
 export type ListRecentRunsInput = typeof ListRecentRunsInputSchema.Type;
 
 export const DatabaseOperationSchema = Schema.Literals([
+  "getCustomer",
+  "getLatestGrowth",
+  "getLatestProductHealth",
+  "getLatestRollup",
+  "listCustomers",
+  "listMrrHistory",
   "listRecent",
   "record",
+  "upsertDailyRollup",
 ]);
 
 export type DatabaseOperation = typeof DatabaseOperationSchema.Type;
