@@ -27,13 +27,17 @@
         ],
         "overrides": [
           {
-            "include": ["src/client/overview/model.ts"],
+            "include": [
+              "src/client/growth/model.ts",
+              "src/client/overview/model.ts"
+            ],
             "options": {
               "allowedUnstableApis": ["effect/ui/UiSchema#TaggedEnum"]
             }
           },
           {
             "include": [
+              "src/client/growth/component.ts",
               "src/client/overview/component.ts",
               "src/client/product-health/component.ts"
             ],
@@ -51,6 +55,7 @@
           },
           {
             "include": [
+              "src/features/growth.ts",
               "src/features/overview.ts",
               "src/features/product-health.ts",
               "src/features/shell.ts"
@@ -70,6 +75,7 @@
           },
           {
             "include": [
+              "src/server/growth-page.ts",
               "src/server/overview-page.ts",
               "src/server/product-health-page.ts"
             ],
