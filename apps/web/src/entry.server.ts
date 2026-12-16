@@ -3,10 +3,8 @@ import type {
   JwksFetcher,
   PublisherVerifyOptions,
 } from "@hypertask-analytics/core/auth/cloudflare-access";
-import {
-  AnalyticsStore,
-  AnalyticsStoreMemory,
-} from "@hypertask-analytics/database/analytics-store";
+import type { AnalyticsStore } from "@hypertask-analytics/database/analytics-store";
+import { AnalyticsStoreMemory } from "@hypertask-analytics/database/analytics-store";
 import { Effect, Layer, ManagedRuntime, Schema } from "effect";
 import { HtmlServer } from "effect/ui/html";
 import overviewEffectUiAssets from "virtual:overview-effect-ui-assets";
@@ -18,6 +16,7 @@ import {
   overviewRootId,
 } from "./client/overview/model.js";
 import { routeAnalyticsRequest } from "./server/analytics-handlers.js";
+import { fetchAccessJwks } from "./server/cloudflare-access-jwks.js";
 
 const EffectUiAssets = Schema.Struct({
   entryScript: Schema.String,
@@ -115,9 +114,10 @@ const renderRequest = Effect.fn("website.renderRequest")(
       pathname.startsWith("/api/analytics/")
     ) {
       const config = yield* AppConfig;
+
       const authOptions = {
         audience: config.accessPolicyAud,
-        jwksFetcher: options.jwksFetcher,
+        jwksFetcher: options.jwksFetcher ?? fetchAccessJwks,
         nowEpochSec: options.nowEpochSec,
         publisherClientId: config.rollupPublisherClientId,
         publisherToken: config.rollupPublisherToken,
@@ -137,6 +137,7 @@ const renderRequest = Effect.fn("website.renderRequest")(
 
 export const createWebsiteHandler = (options: WebsiteHandlerOptions = {}) => {
   const storeLayer = options.storeLayer ?? AnalyticsStoreMemory;
+
   const runtime = ManagedRuntime.make(
     Layer.mergeAll(storeLayer, configLayerFor(options))
   );

@@ -1,3 +1,5 @@
+import type { webcrypto } from "node:crypto";
+
 import { expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 
@@ -11,10 +13,15 @@ import {
 import type { AccessVerifyOptions } from "../src/auth/cloudflare-access.js";
 
 const AUDIENCE = "aud-hypertask-analytics";
+
 const TEAM_DOMAIN = "https://hypertask.cloudflareaccess.com";
+
 const KEY_ID = "test-key";
+
 const NOW_EPOCH_SEC = 1_800_000_000;
+
 const PUBLISHER_CLIENT_ID = "publisher-client-id";
+
 const PUBLISHER_TOKEN = "publisher-bearer-token";
 
 interface TestClaims {
@@ -31,7 +38,7 @@ const base64UrlOfBytes = (bytes: Uint8Array) => {
   let binary = "";
 
   for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
+    binary += String.fromCodePoint(byte);
   }
 
   return btoa(binary)
@@ -43,13 +50,15 @@ const base64UrlOfBytes = (bytes: Uint8Array) => {
 const base64UrlOfText = (text: string) =>
   base64UrlOfBytes(new TextEncoder().encode(text));
 
-const signJwt = (privateKey: CryptoKey, claims: TestClaims) =>
+const signJwt = (privateKey: webcrypto.CryptoKey, claims: TestClaims) =>
   Effect.gen(function* signTestJwt() {
     const header = base64UrlOfText(
       JSON.stringify({ alg: "RS256", kid: KEY_ID })
     );
+
     const body = base64UrlOfText(JSON.stringify(claims));
     const signingInput = `${header}.${body}`;
+
     const signature = yield* Effect.promise(() =>
       crypto.subtle.sign(
         "RSASSA-PKCS1-v1_5",
@@ -74,12 +83,15 @@ const makeKeyMaterial = Effect.fnUntraced(function* makeKeyMaterial() {
       ["sign", "verify"]
     )
   );
+
   const jwk = yield* Effect.promise(() =>
     crypto.subtle.exportKey("jwk", pair.publicKey)
   );
+
   const jwks = yield* decodeAccessJwks({
     keys: [{ ...jwk, alg: "RS256", kid: KEY_ID, use: "sig" }],
   });
+
   const options: AccessVerifyOptions = {
     audience: AUDIENCE,
     jwksFetcher: () => Effect.succeed(jwks),
@@ -130,6 +142,7 @@ it.effect("rejects a tampered signature", () =>
   Effect.gen(function* rejectsTamperedSignature() {
     const material = yield* makeKeyMaterial();
     const token = yield* material.sign(defaultClaims());
+
     const error = yield* Effect.flip(
       verifyAccessJwt(tamperSignature(token), material.options)
     );
@@ -142,10 +155,12 @@ it.effect("rejects a tampered signature", () =>
 it.effect("rejects an expired JWT", () =>
   Effect.gen(function* rejectsExpiredJwt() {
     const material = yield* makeKeyMaterial();
+
     const token = yield* material.sign({
       ...defaultClaims(),
       exp: NOW_EPOCH_SEC - 1,
     });
+
     const error = yield* Effect.flip(verifyAccessJwt(token, material.options));
 
     expect(error.reason).toBe("expired");
@@ -155,10 +170,12 @@ it.effect("rejects an expired JWT", () =>
 it.effect("rejects a JWT with the wrong audience", () =>
   Effect.gen(function* rejectsWrongAudience() {
     const material = yield* makeKeyMaterial();
+
     const token = yield* material.sign({
       ...defaultClaims(),
       aud: ["other-audience"],
     });
+
     const error = yield* Effect.flip(verifyAccessJwt(token, material.options));
 
     expect(error.reason).toBe("wrong_audience");
@@ -168,10 +185,12 @@ it.effect("rejects a JWT with the wrong audience", () =>
 it.effect("rejects a JWT with the wrong issuer", () =>
   Effect.gen(function* rejectsWrongIssuer() {
     const material = yield* makeKeyMaterial();
+
     const token = yield* material.sign({
       ...defaultClaims(),
       iss: "https://other.cloudflareaccess.com",
     });
+
     const error = yield* Effect.flip(verifyAccessJwt(token, material.options));
 
     expect(error.reason).toBe("wrong_issuer");
@@ -181,6 +200,7 @@ it.effect("rejects a JWT with the wrong issuer", () =>
 it.effect("rejects a request with a missing Access header", () =>
   Effect.gen(function* rejectsMissingHeader() {
     const material = yield* makeKeyMaterial();
+
     const error = yield* Effect.flip(
       verifyAccessRequest(
         new Request("https://analytics.test/api/analytics/overview"),
@@ -195,6 +215,7 @@ it.effect("rejects a request with a missing Access header", () =>
 it.effect("rejects a malformed JWT", () =>
   Effect.gen(function* rejectsMalformedJwt() {
     const material = yield* makeKeyMaterial();
+
     const error = yield* Effect.flip(
       verifyAccessJwt("not-a-jwt", material.options)
     );
@@ -207,12 +228,15 @@ it.effect("gates rollup publisher writes on Access and bearer token", () =>
   Effect.gen(function* gatesPublisherWrites() {
     const material = yield* makeKeyMaterial();
     const token = yield* material.sign(defaultClaims());
+
     const publisherOptions = {
       ...material.options,
       publisherClientId: PUBLISHER_CLIENT_ID,
       publisherToken: PUBLISHER_TOKEN,
     };
+
     const url = "https://analytics.test/api/rollup/daily";
+
     const accepted = yield* verifyPublisherRequest(
       new Request(url, {
         headers: {

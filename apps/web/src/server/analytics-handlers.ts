@@ -20,7 +20,9 @@ import { AnalyticsStore } from "@hypertask-analytics/database/analytics-store";
 import { Effect, Schema } from "effect";
 
 const OVERVIEW_HISTORY_LIMIT = 30;
+
 const DEFAULT_GROWTH_WINDOW_DAYS = 30;
+
 const CUSTOMER_DETAIL_PREFIX = "/api/analytics/customers/";
 
 class AnalyticsRequestError extends Schema.TaggedError<
@@ -79,6 +81,7 @@ const getOverview = implement(getOverviewContract, () =>
 const getGrowth = implement(getGrowthContract, (input) =>
   Effect.gen(function* readGrowth() {
     const store = yield* AnalyticsStore;
+
     const snapshot = yield* store.getLatestGrowth(
       input.windowDays ?? DEFAULT_GROWTH_WINDOW_DAYS
     );
@@ -97,10 +100,12 @@ const listCustomers = implement(listCustomersContract, (input) =>
     }
 
     const records = yield* store.listCustomers(latestRollup.date);
+
     const customers =
       input.segment === undefined
         ? records
         : records.filter((customer) => customer.segment === input.segment);
+
     const companies = groupCustomersByCompany(customers);
 
     return {
@@ -233,11 +238,13 @@ const handleGrowthRequest = Effect.fnUntraced(function* handleGrowthRequest(
   request: Request
 ) {
   const rawInput = growthQueryInput(new URL(request.url).searchParams);
+
   const input = yield* decodeGrowthInput(rawInput).pipe(
     Effect.mapError(
       (cause) => new AnalyticsRequestError({ cause, kind: "query" })
     )
   );
+
   const result = yield* getGrowth.handler(input);
 
   return Response.json(result);
@@ -246,11 +253,13 @@ const handleGrowthRequest = Effect.fnUntraced(function* handleGrowthRequest(
 const handleCustomersRequest = Effect.fnUntraced(
   function* handleCustomersRequest(request: Request) {
     const rawInput = customersQueryInput(new URL(request.url).searchParams);
+
     const input = yield* decodeCustomerListInput(rawInput).pipe(
       Effect.mapError(
         (cause) => new AnalyticsRequestError({ cause, kind: "query" })
       )
     );
+
     const result = yield* listCustomers.handler(input);
 
     return Response.json(result);
@@ -263,11 +272,13 @@ const handleCustomerDetailRequest = Effect.fnUntraced(
       catch: (cause) => new AnalyticsRequestError({ cause, kind: "path" }),
       try: () => decodeURIComponent(encodedCustomerId),
     });
+
     const input = yield* decodeCustomerDetailInput({ customerId }).pipe(
       Effect.mapError(
         (cause) => new AnalyticsRequestError({ cause, kind: "path" })
       )
     );
+
     const result = yield* getCustomerDetail.handler(input);
 
     return Response.json(result);
@@ -340,12 +351,12 @@ export const routeAnalyticsRequest = (
   options: PublisherVerifyOptions
 ) =>
   dispatchAnalyticsRequest(request, options).pipe(
-    Effect.catchTag("AccessAuthError", (error) =>
-      Effect.succeed(accessAuthErrorResponse(error))
-    ),
-    Effect.catchTag("AnalyticsRequestError", (error) =>
-      Effect.succeed(analyticsRequestErrorResponse(error))
-    )
+    Effect.catchTags({
+      AccessAuthError: (error) =>
+        Effect.succeed(accessAuthErrorResponse(error)),
+      AnalyticsRequestError: (error) =>
+        Effect.succeed(analyticsRequestErrorResponse(error)),
+    })
   );
 
 export const analyticsCapabilities = [

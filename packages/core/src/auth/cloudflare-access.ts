@@ -75,7 +75,7 @@ export type JwksFetcher = (
 
 export interface AccessVerifyOptions {
   readonly audience: string;
-  readonly jwksFetcher?: JwksFetcher | undefined;
+  readonly jwksFetcher: JwksFetcher;
   readonly nowEpochSec?: number | undefined;
   readonly teamDomain: string;
 }
@@ -112,48 +112,20 @@ const decodeJwtPayload = Schema.decodeUnknownEffect(
   Schema.fromJsonString(JwtPayloadSchema)
 );
 
-const decodeJwks = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(AccessJwksSchema)
-);
-
-export const fetchAccessJwks: JwksFetcher = Effect.fn(
-  "CloudflareAccess.fetchJwks"
-)(function* fetchAccessJwks(teamDomain) {
-  const url = `${teamDomain.replace(/\/$/u, "")}/cdn-cgi/access/certs`;
-
-  const text = yield* Effect.tryPromise({
-    catch: (cause) =>
-      new AccessAuthError({ cause, reason: "invalid_signature" }),
-    // @effect-diagnostics-next-line asyncFunction:off -- The default JWKS fetcher reads the certs endpoint with fetch.
-    try: async () => {
-      // @effect-diagnostics-next-line globalFetch:off -- Cloudflare Access JWKS comes from the configured team domain over the platform fetch.
-      const response = await fetch(url);
-
-      return response.ok ? await response.text() : "";
-    },
-  });
-
-  return yield* decodeJwks(text).pipe(
-    Effect.mapError(
-      (cause) => new AccessAuthError({ cause, reason: "invalid_signature" })
-    )
-  );
-});
-
 const authFailure = (reason: AccessAuthErrorReasonType) =>
   Effect.fail(new AccessAuthError({ reason }));
 
 const constantTimeEqual = (left: string, right: string) => {
-  const leftBytes = new TextEncoder().encode(left);
-  const rightBytes = new TextEncoder().encode(right);
-  const maxLength = Math.max(leftBytes.length, rightBytes.length);
-  let difference = leftBytes.length ^ rightBytes.length;
+  const maxLength = Math.max(left.length, right.length);
+  let mismatch = left.length === right.length ? 0 : 1;
 
   for (let index = 0; index < maxLength; index += 1) {
-    difference |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
+    const leftCode = left.codePointAt(index) ?? 0;
+    const rightCode = right.codePointAt(index) ?? 0;
+    mismatch += leftCode === rightCode ? 0 : 1;
   }
 
-  return difference === 0;
+  return mismatch === 0;
 };
 
 const bearerTokenOf = (header: string | null) => {
@@ -182,7 +154,7 @@ const decodeBase64Url = (value: string) =>
       const bytes = new Uint8Array(binary.length);
 
       for (let index = 0; index < binary.length; index += 1) {
-        bytes[index] = binary.charCodeAt(index);
+        bytes[index] = binary.codePointAt(index) ?? 0;
       }
 
       return bytes;
@@ -228,6 +200,7 @@ const decodeJwtParts = Effect.fnUntraced(function* decodeJwtParts(
   }
 
   const headerBytes = yield* decodeBase64Url(headerSegment);
+
   const header = yield* decodeJwtHeader(
     new TextDecoder().decode(headerBytes)
   ).pipe(
@@ -235,6 +208,7 @@ const decodeJwtParts = Effect.fnUntraced(function* decodeJwtParts(
       (cause) => new AccessAuthError({ cause, reason: "invalid_format" })
     )
   );
+
   const signature = yield* decodeBase64Url(signatureSegment);
 
   return {
@@ -268,10 +242,14 @@ const verifyRs256 = Effect.fnUntraced(function* verifyRs256(
         ["verify"]
       );
 
+      const signatureBuffer = new ArrayBuffer(signature.length);
+      const signatureView = new Uint8Array(signatureBuffer);
+      signatureView.set(signature);
+
       return await crypto.subtle.verify(
         "RSASSA-PKCS1-v1_5",
         key,
-        signature,
+        signatureView,
         new TextEncoder().encode(signingInput)
       );
     },
@@ -280,6 +258,8 @@ const verifyRs256 = Effect.fnUntraced(function* verifyRs256(
   if (!valid) {
     return yield* authFailure("invalid_signature");
   }
+
+  return true;
 });
 
 const matchesAudience = (
@@ -311,8 +291,8 @@ export const verifyAccessJwt = Effect.fn("CloudflareAccess.verifyAccessJwt")(
     }
 
     const parts = yield* decodeJwtParts(token);
-    const jwksFetcher = options.jwksFetcher ?? fetchAccessJwks;
-    const jwks = yield* jwksFetcher(options.teamDomain);
+
+    const jwks = yield* options.jwksFetcher(options.teamDomain);
     const jwk = selectJwk(jwks.keys, parts.header.kid);
 
     if (jwk === undefined) {
@@ -338,6 +318,7 @@ export const verifyAccessJwt = Effect.fn("CloudflareAccess.verifyAccessJwt")(
     }
 
     const commonName = payload.common_name;
+
     const isServiceToken =
       commonName !== undefined || payload.email === undefined;
 

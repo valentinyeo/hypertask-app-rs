@@ -1,5 +1,12 @@
 import { expect, it } from "@effect/vitest";
+import {
+  CompanySummarySchema,
+  CustomerHealthRecordSchema,
+} from "@hypertask-analytics/core/analytics/customers";
 import type { CustomerHealthRecordType } from "@hypertask-analytics/core/analytics/customers";
+import { GrowthSnapshotSchema } from "@hypertask-analytics/core/analytics/growth";
+import { MrrMovementSnapshotSchema } from "@hypertask-analytics/core/analytics/mrr";
+import { ProductHealthSnapshotSchema } from "@hypertask-analytics/core/analytics/product-health";
 import type { DailyRollupPayloadType } from "@hypertask-analytics/core/analytics/rollup";
 import { AccessJwksSchema } from "@hypertask-analytics/core/auth/cloudflare-access";
 import type { PublisherVerifyOptions } from "@hypertask-analytics/core/auth/cloudflare-access";
@@ -9,10 +16,15 @@ import { Effect, Schema } from "effect";
 import { routeAnalyticsRequest } from "../src/server/analytics-handlers.js";
 
 const AUDIENCE = "aud-hypertask-analytics";
+
 const TEAM_DOMAIN = "https://hypertask.cloudflareaccess.com";
+
 const KEY_ID = "test-key";
+
 const NOW_EPOCH_SEC = 1_800_000_000;
+
 const PUBLISHER_CLIENT_ID = "publisher-client-id";
+
 const PUBLISHER_TOKEN = "publisher-bearer-token";
 
 interface TestClaims {
@@ -25,11 +37,73 @@ interface TestClaims {
 
 const decodeAccessJwks = Schema.decodeUnknownEffect(AccessJwksSchema);
 
+const ErrorResponse = Schema.Struct({
+  error: Schema.Struct({ reason: Schema.String }),
+});
+
+const RollupResponse = Schema.Struct({
+  date: Schema.String,
+  ok: Schema.Literal(true),
+  rollupId: Schema.String,
+});
+
+const OverviewResponse = Schema.Struct({
+  generatedAt: Schema.NullOr(Schema.String),
+  history: Schema.Array(MrrMovementSnapshotSchema),
+  latest: Schema.NullOr(MrrMovementSnapshotSchema),
+});
+
+const GrowthResponse = Schema.Struct({
+  snapshot: Schema.NullOr(GrowthSnapshotSchema),
+});
+
+const CustomersResponse = Schema.Struct({
+  companies: Schema.Array(CompanySummarySchema),
+  customers: Schema.Array(CustomerHealthRecordSchema),
+  date: Schema.NullOr(Schema.String),
+});
+
+const CustomerDetailResponse = Schema.Struct({
+  customer: Schema.NullOr(CustomerHealthRecordSchema),
+});
+
+const ProductHealthResponse = Schema.Struct({
+  snapshot: Schema.NullOr(ProductHealthSnapshotSchema),
+});
+
+const decodeErrorResponse = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(ErrorResponse)
+);
+
+const decodeRollupResponse = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(RollupResponse)
+);
+
+const decodeOverviewResponse = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(OverviewResponse)
+);
+
+const decodeGrowthResponse = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(GrowthResponse)
+);
+
+const decodeCustomersResponse = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(CustomersResponse)
+);
+
+const decodeCustomerDetailResponse = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(CustomerDetailResponse)
+);
+
+const decodeProductHealthResponse = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(ProductHealthResponse)
+);
+
 const base64UrlOfBytes = (bytes: Uint8Array) => {
   let binary = "";
 
   for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
+    binary += String.fromCodePoint(byte);
   }
 
   return btoa(binary)
@@ -46,8 +120,10 @@ const signJwt = (privateKey: CryptoKey, claims: TestClaims) =>
     const header = base64UrlOfText(
       JSON.stringify({ alg: "RS256", kid: KEY_ID })
     );
+
     const body = base64UrlOfText(JSON.stringify(claims));
     const signingInput = `${header}.${body}`;
+
     const signature = yield* Effect.promise(() =>
       crypto.subtle.sign(
         "RSASSA-PKCS1-v1_5",
@@ -72,12 +148,15 @@ const makeAuthMaterial = Effect.fnUntraced(function* makeAuthMaterial() {
       ["sign", "verify"]
     )
   );
+
   const jwk = yield* Effect.promise(() =>
     crypto.subtle.exportKey("jwk", pair.publicKey)
   );
+
   const jwks = yield* decodeAccessJwks({
     keys: [{ ...jwk, alg: "RS256", kid: KEY_ID, use: "sig" }],
   });
+
   const options: PublisherVerifyOptions = {
     audience: AUDIENCE,
     jwksFetcher: () => Effect.succeed(jwks),
@@ -86,6 +165,7 @@ const makeAuthMaterial = Effect.fnUntraced(function* makeAuthMaterial() {
     publisherToken: PUBLISHER_TOKEN,
     teamDomain: TEAM_DOMAIN,
   };
+
   const token = yield* signJwt(pair.privateKey, {
     aud: [AUDIENCE],
     email: "analyst@alpha.example",
@@ -168,7 +248,7 @@ const makePayload = (
   };
 };
 
-const readJson = (response: Response) => Effect.promise(() => response.json());
+const readText = (response: Response) => Effect.promise(() => response.text());
 
 const requestFor = (
   path: string,
@@ -182,6 +262,7 @@ const requestFor = (
 
 const unauthenticatedOptions: PublisherVerifyOptions = {
   audience: AUDIENCE,
+  jwksFetcher: () => Effect.succeed({ keys: [] }),
   publisherClientId: PUBLISHER_CLIENT_ID,
   publisherToken: PUBLISHER_TOKEN,
   teamDomain: TEAM_DOMAIN,
@@ -190,6 +271,7 @@ const unauthenticatedOptions: PublisherVerifyOptions = {
 it.effect("rejects unauthenticated rollup writes with 401", () =>
   Effect.gen(function* rejectsUnauthenticatedWrite() {
     const payload = makePayload("2026-12-16", 2000);
+
     const response = yield* routeAnalyticsRequest(
       requestFor(
         "/api/rollup/daily",
@@ -203,7 +285,10 @@ it.effect("rejects unauthenticated rollup writes with 401", () =>
     );
 
     expect(response.status).toBe(401);
-    expect(yield* readJson(response)).toMatchObject({
+
+    const errorBody = yield* decodeErrorResponse(yield* readText(response));
+
+    expect(errorBody).toMatchObject({
       error: { reason: "missing_token" },
     });
   }).pipe(Effect.provide(AnalyticsStoreMemory))
@@ -215,14 +300,17 @@ it.effect(
     Effect.gen(function* servesAnalyticsApi() {
       const material = yield* makeAuthMaterial();
       const payload = makePayload("2026-12-16", 2000);
+
       const readHeaders = {
         "CF-Access-Jwt-Assertion": material.token,
       };
+
       const writeHeaders = {
         ...readHeaders,
         Authorization: `Bearer ${PUBLISHER_TOKEN}`,
         "content-type": "application/json",
       };
+
       const write = () =>
         routeAnalyticsRequest(
           requestFor("/api/rollup/daily", writeHeaders, {
@@ -231,13 +319,23 @@ it.effect(
           }),
           material.options
         );
+
       const firstWrite = yield* write();
-      const firstBody = yield* readJson(firstWrite);
+
+      const firstBody = yield* decodeRollupResponse(
+        yield* readText(firstWrite)
+      );
+
       const secondWrite = yield* write();
-      const secondBody = yield* readJson(secondWrite);
+
+      const secondBody = yield* decodeRollupResponse(
+        yield* readText(secondWrite)
+      );
 
       expect(firstWrite.status).toBe(200);
+
       expect(secondWrite.status).toBe(200);
+
       expect(firstBody).toEqual({
         date: "2026-12-16",
         ok: true,
@@ -249,20 +347,30 @@ it.effect(
         requestFor("/api/analytics/overview", readHeaders),
         material.options
       );
-      const overview = yield* readJson(overviewResponse);
+
+      const overview = yield* decodeOverviewResponse(
+        yield* readText(overviewResponse)
+      );
 
       expect(overviewResponse.status).toBe(200);
+
       expect(overview.generatedAt).toBe(payload.generatedAt);
+
       expect(overview.latest).toEqual(payload.mrr);
+
       expect(overview.history).toEqual([payload.mrr]);
 
       const growthResponse = yield* routeAnalyticsRequest(
         requestFor("/api/analytics/growth?windowDays=30", readHeaders),
         material.options
       );
-      const growth = yield* readJson(growthResponse);
+
+      const growth = yield* decodeGrowthResponse(
+        yield* readText(growthResponse)
+      );
 
       expect(growthResponse.status).toBe(200);
+
       expect(growth.snapshot).toEqual(payload.growth);
 
       const customersResponse = yield* routeAnalyticsRequest(
@@ -272,29 +380,43 @@ it.effect(
         ),
         material.options
       );
-      const customers = yield* readJson(customersResponse);
+
+      const customers = yield* decodeCustomersResponse(
+        yield* readText(customersResponse)
+      );
 
       expect(customersResponse.status).toBe(200);
+
       expect(customers.date).toBe(payload.date);
+
       expect(customers.customers).toEqual(payload.customers);
+
       expect(customers.companies).toHaveLength(1);
 
       const detailResponse = yield* routeAnalyticsRequest(
         requestFor("/api/analytics/customers/cust-1", readHeaders),
         material.options
       );
-      const detail = yield* readJson(detailResponse);
+
+      const detail = yield* decodeCustomerDetailResponse(
+        yield* readText(detailResponse)
+      );
 
       expect(detailResponse.status).toBe(200);
+
       expect(detail.customer).toEqual(payload.customers[0]);
 
       const productHealthResponse = yield* routeAnalyticsRequest(
         requestFor("/api/analytics/product-health", readHeaders),
         material.options
       );
-      const productHealth = yield* readJson(productHealthResponse);
+
+      const productHealth = yield* decodeProductHealthResponse(
+        yield* readText(productHealthResponse)
+      );
 
       expect(productHealthResponse.status).toBe(200);
+
       expect(productHealth.snapshot).toEqual(payload.productHealth);
     }).pipe(Effect.provide(AnalyticsStoreMemory))
 );
