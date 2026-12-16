@@ -60,6 +60,12 @@
                 "effect/ui/html/HtmlServer#serializeState"
               ]
             }
+          },
+          {
+            "include": ["src/server/overview-page.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect/ui/html/HtmlServer#renderToHtml"]
+            }
           }
         ]
       }
