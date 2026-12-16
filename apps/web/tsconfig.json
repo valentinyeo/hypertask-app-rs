@@ -27,13 +27,19 @@
         ],
         "overrides": [
           {
-            "include": ["src/client/overview/model.ts"],
+            "include": [
+              "src/client/growth/model.ts",
+              "src/client/overview/model.ts"
+            ],
             "options": {
               "allowedUnstableApis": ["effect/ui/UiSchema#TaggedEnum"]
             }
           },
           {
-            "include": ["src/client/overview/component.ts"],
+            "include": [
+              "src/client/growth/component.ts",
+              "src/client/overview/component.ts"
+            ],
             "options": {
               "allowedUnstableApis": ["effect/ui/html/Html#component"]
             }
@@ -47,9 +53,15 @@
             }
           },
           {
-            "include": ["src/features/overview.ts"],
+            "include": ["src/features/growth.ts", "src/features/overview.ts"],
             "options": {
               "allowedUnstableApis": ["effect/ui/html/Html#H"]
+            }
+          },
+          {
+            "include": ["src/server/growth-page.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect/ui/html/HtmlServer#renderToHtml"]
             }
           },
           {
