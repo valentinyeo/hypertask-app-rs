@@ -37,5 +37,15 @@ it.effect("configLayer skips parsing for tests", () =>
   Effect.gen(function* skipsParsingInTests() {
     const config = yield* AppConfig;
     expect(config.appEnv).toBe("production");
-  }).pipe(Effect.provide(AppConfig.configLayer({ appEnv: "production" })))
+  }).pipe(
+    Effect.provide(
+      AppConfig.configLayer({
+        accessPolicyAud: "test-aud",
+        accessTeamDomain: "https://team.cloudflareaccess.com",
+        appEnv: "production",
+        rollupPublisherClientId: "test-client",
+        rollupPublisherToken: "test-token",
+      })
+    )
+  )
 );
