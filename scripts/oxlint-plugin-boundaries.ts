@@ -921,13 +921,13 @@ const noCrossLayerImports = defineRule({
       capabilityDomain:
         "packages/capability cannot import packages/core domain code. Core depends on capability, so this import makes a cycle. Fix: move the shared type into `packages/capability`, or pass the value in as a parameter.",
       eventsBasinOwner:
-        "This imports shared Basin infrastructure from the events cartridge. Deleting the cartridge would then break every other Basin user. Fix: import it from `@rat-stack/basin`.",
+        "This imports shared Basin infrastructure from the events cartridge. Deleting the cartridge would then break every other Basin user. Fix: import it from `@hypertask-analytics/basin`.",
       eventsSeam:
-        "This module reaches the events cartridge directly. Removing the cartridge must stay a one-line change. Fix: import from `apps/site/src/events.ts`, the only file that may import `@rat-stack/events/site`.",
+        "This module reaches the events cartridge directly. Removing the cartridge must stay a one-line change. Fix: import from `apps/site/src/events.ts`, the only file that may import `@hypertask-analytics/events/site`.",
       flagsSeam:
-        "This module reaches the flags cartridge directly. Removing the adapter would leave this import unresolved. Fix: use `@rat-stack/core/flags` for the port and wire adapters only in `apps/site/src/flags.ts`.",
+        "This module reaches the flags cartridge directly. Removing the adapter would leave this import unresolved. Fix: use `@hypertask-analytics/core/flags` for the port and wire adapters only in `apps/site/src/flags.ts`.",
       infraOwner:
-        "This module imports Stack wiring from apps/infra. The Stack owns its wiring, and outside imports braid deploy code into runtime code. Fix: import the capability or service contract the Stack provides, for example from `@rat-stack/core/contracts`.",
+        "This module imports Stack wiring from apps/infra. The Stack owns its wiring, and outside imports braid deploy code into runtime code. Fix: import the capability or service contract the Stack provides, for example from `@hypertask-analytics/core/contracts`.",
       packageApp:
         "Packages cannot import application code. Dependencies run from apps to packages, so this import makes a cycle. Fix: move the shared code into a package under `packages/`, or have the app pass it in.",
     },
@@ -1020,7 +1020,7 @@ const noBrowserServerImports = defineRule({
     },
     messages: {
       capabilityImport:
-        "Feature and client modules can import only browser-safe contract entry points. Capability handlers and domain implementation would ship server code to the browser. Fix: import from `@rat-stack/core/contracts`, `@rat-stack/capability/rpc-group`, or `@rat-stack/capability/web-mcp`, and reach the handler through the `RpcClient`.",
+        "Feature and client modules can import only browser-safe contract entry points. Capability handlers and domain implementation would ship server code to the browser. Fix: import from `@hypertask-analytics/core/contracts`, `@hypertask-analytics/capability/rpc-group`, or `@hypertask-analytics/capability/web-mcp`, and reach the handler through the `RpcClient`.",
       serverImport:
         "Feature and client modules cannot import Node, Alchemy, Worker, infra, or server-only modules. The browser bundle would fail to build or leak server code. Fix: put the work behind a capability and call it from a named `Command.define` in `apps/web/src/client`.",
     },

@@ -1,24 +1,18 @@
-import { MigrationError } from "@alchemy.run/sql/Migrations/Format";
-import type { SqlExecutor } from "@alchemy.run/sql/Migrations/Format";
 import { NodeCrypto, NodeServices } from "@effect/platform-node";
-import { PGlite } from "@electric-sql/pglite";
 import { desc, eq } from "drizzle-orm";
-import { drizzle as drizzlePostgres } from "drizzle-orm/pglite";
 import { drizzle as drizzleSqlite } from "drizzle-orm/sql-js";
 import { Clock, Context, Effect, FileSystem, Layer, Path } from "effect";
 import initSqlJs from "sql.js";
 
 import { databaseMigrationDirectory } from "../src/migrations.js";
 import { DatabaseError } from "../src/model.js";
-import { runPostgresMigrations } from "../src/postgres-migrations.js";
 import { runLogLayer } from "../src/run-log.js";
 import { RunLogs as D1RunLogs } from "../src/schema/d1.js";
-import { RunLogs as PostgresRunLogs } from "../src/schema/postgres.js";
 
 export class ControlledClock extends Context.Service<
   ControlledClock,
   { readonly setTime: (timestamp: number) => void }
->()("@rat-stack/database/test/local-layers/ControlledClock") {}
+>()("@hypertask-analytics/database/test/local-layers/ControlledClock") {}
 
 const makeClock = () => {
   let now = 0;
@@ -110,109 +104,7 @@ const d1Layer = runLogLayer(
   })
 );
 
-type MigrationRow = Record<string, string | number | null>;
-
-const postgresLayer = runLogLayer(
-  Effect.gen(function* buildPostgresStoreOperations() {
-    const connection = yield* Effect.acquireRelease(
-      Effect.tryPromise({
-        catch: (cause) => new DatabaseError({ cause, operation: "record" }),
-        try: () => PGlite.create(),
-      }),
-      (client) => Effect.promise(() => client.close())
-    );
-
-    const migrationRoot = databaseMigrationDirectory("postgres");
-
-    const executor: SqlExecutor = {
-      batch: (statements) =>
-        Effect.tryPromise({
-          catch: (cause) =>
-            new MigrationError({
-              cause,
-              message: "PGlite migration batch failed",
-            }),
-          try: () =>
-            connection.transaction(
-              // @effect-diagnostics-next-line asyncFunction:off -- PGlite exposes the transaction callback as a Promise API.
-              async (transaction) => {
-                for (const statement of statements) {
-                  // oxlint-disable-next-line no-await-in-loop -- Migration statements must stay ordered inside one transaction.
-                  await transaction.exec(statement);
-                }
-              }
-            ),
-        }),
-      dialect: "postgres",
-      query: (sql, params) =>
-        Effect.tryPromise({
-          catch: (cause) =>
-            new MigrationError({
-              cause,
-              message: "PGlite migration query failed",
-            }),
-          // @effect-diagnostics-next-line asyncFunction:off -- PGlite queries use a Promise API.
-          try: async () => {
-            const result = await connection.query<MigrationRow>(sql, [
-              ...(params ?? []),
-            ]);
-
-            return result.rows;
-          },
-        }),
-    };
-
-    yield* runPostgresMigrations(migrationRoot, executor).pipe(
-      Effect.mapError(
-        (cause) => new DatabaseError({ cause, operation: "record" })
-      )
-    );
-
-    const db = drizzlePostgres({ client: connection });
-
-    return {
-      insert: (row) =>
-        Effect.tryPromise({
-          catch: (cause) => new DatabaseError({ cause, operation: "record" }),
-          // @effect-diagnostics-next-line asyncFunction:off -- PGlite's Drizzle adapter exposes Promise-based queries.
-          try: async () => {
-            const [inserted] = await db
-              .insert(PostgresRunLogs)
-              .values({
-                capability: row.capability,
-                failureTag: row.failureTag,
-                id: row.id,
-                outcome: row.outcome,
-                personId: row.personId,
-                recordedAt: row.recordedAt,
-              })
-              .returning();
-
-            return inserted;
-          },
-        }),
-      listRecent: (personId, limit) =>
-        Effect.tryPromise({
-          catch: (cause) =>
-            new DatabaseError({ cause, operation: "listRecent" }),
-          try: () =>
-            db
-              .select()
-              .from(PostgresRunLogs)
-              .where(eq(PostgresRunLogs.personId, personId))
-              .orderBy(
-                desc(PostgresRunLogs.recordedAt),
-                desc(PostgresRunLogs.id)
-              )
-              .limit(limit),
-        }),
-    };
-  })
-);
-
 const d1Clock = makeClock();
-
-const postgresClock = makeClock();
 
 export const localD1Layer = Layer.provideMerge(
   d1Layer,
@@ -221,15 +113,5 @@ export const localD1Layer = Layer.provideMerge(
     NodeCrypto.layerSecureRandom,
     Layer.succeed(Clock.Clock, d1Clock.service),
     Layer.succeed(ControlledClock, d1Clock.control)
-  )
-);
-
-export const localPostgresLayer = Layer.provideMerge(
-  postgresLayer,
-  Layer.mergeAll(
-    NodeServices.layer,
-    NodeCrypto.layerSecureRandom,
-    Layer.succeed(Clock.Clock, postgresClock.service),
-    Layer.succeed(ControlledClock, postgresClock.control)
   )
 );

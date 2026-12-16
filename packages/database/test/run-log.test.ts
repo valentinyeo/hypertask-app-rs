@@ -8,11 +8,7 @@ import {
   RunOutcomeSchema,
 } from "../src/index.js";
 import type { RunLogEntry } from "../src/index.js";
-import {
-  ControlledClock,
-  localD1Layer,
-  localPostgresLayer,
-} from "./local-layers.js";
+import { ControlledClock, localD1Layer } from "./local-layers.js";
 
 const primaryPerson = Schema.decodeSync(PersonIdSchema)("person-record");
 
@@ -34,7 +30,6 @@ const compareRunIdsDescending = (left: RunLogEntry, right: RunLogEntry) => {
 
 const backends = [
   { label: "D1 with local SQLite", layer: localD1Layer },
-  { label: "Hyperdrive Postgres with PGlite", layer: localPostgresLayer },
 ] as const;
 
 for (const backend of backends) {

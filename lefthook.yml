@@ -1,8 +1,7 @@
-# Pre-commit fence. Cheating with --no-verify is blocked by agent hooks.
-# Install: pnpm exec lefthook install (also via prepare)
 pre-commit:
   parallel: false
   commands:
-    staged:
-      run: >-
-        staged_hook=$(git show :scripts/precommit.ts) && node --input-type=module-typescript -e "$staged_hook"
+    whitespace:
+      run: git diff --cached --check
+    portable-paths:
+      run: node scripts/path-fence.ts --staged

@@ -1,10 +1,5 @@
-declare module "cloudflare:workers" {
-  export const env: {
-    readonly ASSETS?: {
-      readonly fetch: (request: Request) => Promise<Response>;
-    };
-    readonly BACKEND: {
-      readonly fetch: (request: Request) => Promise<Response>;
-    };
-  };
+declare module "virtual:overview-effect-ui-assets" {
+  const assets: unknown;
+
+  export default assets;
 }

@@ -24,12 +24,12 @@ export interface AuthorizeService {
 }
 
 export const CurrentSurface = Context.Reference<typeof SurfaceKind.Type>(
-  "@rat-stack/capability/CurrentSurface",
+  "@hypertask-analytics/capability/CurrentSurface",
   { defaultValue: () => "session" }
 );
 
 export class Authorize extends Context.Service<Authorize, AuthorizeService>()(
-  "@rat-stack/capability/authorize"
+  "@hypertask-analytics/capability/authorize"
 ) {
   static readonly denyAll = Layer.succeed(
     Authorize,

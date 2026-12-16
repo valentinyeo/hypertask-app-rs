@@ -1,5 +1,5 @@
 {
-  "name": "@rat-stack/capability",
+  "name": "@hypertask-analytics/capability",
   "version": "0.1.0",
   "private": true,
   "files": [
@@ -9,16 +9,6 @@
   ],
   "type": "module",
   "types": "./src/index.ts",
-  "imports": {
-    "#built-sandbox-service": {
-      "types": "./src/sandbox-service.ts",
-      "default": "./dist/sandbox-service.js"
-    },
-    "#built-sandbox-subprocess": {
-      "types": "./src/sandbox-subprocess.ts",
-      "default": "./dist/sandbox-subprocess.js"
-    }
-  },
   "exports": {
     ".": {
       "types": "./src/index.ts",
@@ -51,41 +41,15 @@
       "default": "./dist/authority-matrix.js"
     },
     "./vectors/authority-boundary.v1.json": "./vectors/authority-boundary.v1.json",
-    "./conformance": {
-      "types": "./src/conformance.ts",
-      "import": "./dist/conformance.js",
-      "default": "./dist/conformance.js"
-    },
-    "./vectors/verdict-lattice.v1.json": "./vectors/verdict-lattice.v1.json",
     "./contract": {
       "types": "./src/contract.ts",
       "import": "./dist/contract.js",
       "default": "./dist/contract.js"
     },
-    "./define": {
-      "types": "./src/define.ts",
-      "import": "./dist/define.js",
-      "default": "./dist/define.js"
-    },
     "./implement": {
       "types": "./src/implement.ts",
       "import": "./dist/implement.js",
       "default": "./dist/implement.js"
-    },
-    "./skill-bundle": {
-      "types": "./src/skill-bundle.ts",
-      "import": "./dist/skill-bundle.js",
-      "default": "./dist/skill-bundle.js"
-    },
-    "./toolkit": {
-      "types": "./src/toolkit.ts",
-      "import": "./dist/toolkit.js",
-      "default": "./dist/toolkit.js"
-    },
-    "./guide": {
-      "types": "./src/to-guide.ts",
-      "import": "./dist/to-guide.js",
-      "default": "./dist/to-guide.js"
     },
     "./http-api": {
       "types": "./src/http-api.ts",
@@ -101,31 +65,6 @@
       "types": "./src/rpc-group.ts",
       "import": "./dist/rpc-group.js",
       "default": "./dist/rpc-group.js"
-    },
-    "./web-mcp": {
-      "types": "./src/to-web-mcp.ts",
-      "import": "./dist/to-web-mcp.js",
-      "default": "./dist/to-web-mcp.js"
-    },
-    "./sandbox-port": {
-      "types": "./src/sandbox-port.ts",
-      "import": "./dist/sandbox-port.js",
-      "default": "./dist/sandbox-port.js"
-    },
-    "./sandbox": {
-      "types": "./src/sandbox-service.ts",
-      "import": "./dist/sandbox-service.js",
-      "default": "./dist/sandbox-service.js"
-    },
-    "./code-mode/execute": {
-      "types": "./src/to-code-mode.ts",
-      "import": "./dist/to-code-mode.js",
-      "default": "./dist/to-code-mode.js"
-    },
-    "./code-mode": {
-      "types": "./src/code-mode.ts",
-      "import": "./dist/code-mode.js",
-      "default": "./dist/code-mode.js"
     }
   },
   "scripts": {
@@ -133,7 +72,6 @@
     "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
     "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "test:lean": "node scripts/check-lean.ts",
     "build": "tsc -p tsconfig.build.json",
     "check": "pnpm run typecheck",
     "pretest": "test -n \"$TURBO_HASH\" || pnpm run --silent build"
@@ -142,7 +80,6 @@
     "effect": "4.2.0"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.0",
     "@effect/vitest": "4.2.0",
     "@types/node": "24.19.4",
     "typescript": "7.0.2",
