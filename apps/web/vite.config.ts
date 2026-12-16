@@ -5,22 +5,12 @@ import { Predicate, Schema } from "effect";
 import { defineConfig } from "vite";
 
 import { effectUiEntries, effectUiPlugin } from "./effect-ui.js";
-import { readerPagesPlugin } from "./reader-pages.js";
-import type { BackendFetch } from "./src/server/rpc.js";
 import { websiteBuildPlugin } from "./website-build.js";
-import { websitePreviewPlugin } from "./website-preview.js";
 
-const isDevelopmentBackendPath = (pathname: string) =>
-  pathname === "/rpc" ||
-  pathname.startsWith("/rpc/") ||
-  pathname === "/__rat" ||
-  pathname.startsWith("/__rat/");
-
-const FetchHandler = Schema.declare<BackendFetch>(
-  (input): input is BackendFetch => Predicate.isFunction(input)
+const FetchHandler = Schema.declare<(request: Request) => Promise<Response>>(
+  (input): input is (request: Request) => Promise<Response> =>
+    Predicate.isFunction(input)
 );
-
-const DevelopmentEntry = Schema.Struct({ backend: FetchHandler });
 
 const WebsiteEntry = Schema.Struct({
   default: Schema.Struct({ fetch: FetchHandler }),
@@ -33,16 +23,14 @@ export default defineConfig({
     rolldownOptions: { external: [/^cloudflare:/u] },
   },
   optimizeDeps: {
-    entries: ["src/dev/client/entry.ts", ...Object.values(effectUiEntries)],
-    include: ["effect/ui", "effect/ui/html", "@effect/ui-devtools"],
+    entries: [...Object.values(effectUiEntries)],
+    include: ["effect/ui", "effect/ui/html"],
   },
   resolve: { dedupe: ["effect"] },
   plugins: [
     tailwindcss(),
-    readerPagesPlugin(),
     effectUiPlugin(),
     websiteBuildPlugin(),
-    websitePreviewPlugin(),
     {
       configureServer: (server) => () => {
         server.middlewares.use((incoming, outgoing) => {
@@ -61,13 +49,9 @@ export default defineConfig({
           // @effect-diagnostics-next-line asyncFunction:off -- Connect middleware and Vite's module loader use Promises.
           const respond = async () => {
             try {
-              const fetch = isDevelopmentBackendPath(url.pathname)
-                ? Schema.decodeUnknownSync(DevelopmentEntry)(
-                    await server.ssrLoadModule("#backend")
-                  ).backend
-                : Schema.decodeUnknownSync(WebsiteEntry)(
-                    await server.ssrLoadModule("/src/entry.server.ts")
-                  ).default.fetch;
+              const fetch = Schema.decodeUnknownSync(WebsiteEntry)(
+                await server.ssrLoadModule("/src/entry.server.ts")
+              ).default.fetch;
 
               const chunks: Uint8Array[] = [];
 
@@ -117,14 +101,14 @@ export default defineConfig({
               outgoing.end(responseBody);
             } catch (error) {
               server.config.logger.error(String(error));
-              outgoing.writeHead(500).end("Development reader unavailable");
+              outgoing.writeHead(500).end("Website unavailable");
             }
           };
 
           void respond();
         });
       },
-      name: "rat-website-dev",
+      name: "hypertask-website-dev",
     },
   ],
 });

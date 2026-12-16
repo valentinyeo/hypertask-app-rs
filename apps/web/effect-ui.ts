@@ -2,18 +2,12 @@ import { Schema } from "effect";
 import type { Plugin } from "vite";
 
 export const effectUiEntries = {
-  "all-stars-effect-ui": "src/client/all-stars-effect-ui/entry.ts",
-  "directory-effect-ui": "src/client/directory-effect-ui/entry.ts",
-  "docs-effect-ui": "src/client/docs/entry.ts",
-  "motion-effect-ui": "src/client/motion/entry.ts",
-  "news-effect-ui": "src/client/news-effect-ui/entry.ts",
-  "reader-effect-ui": "src/client/reader-effect-ui/entry.ts",
-  "tube-effect-ui": "src/client/tube/entry.ts",
+  "overview-effect-ui": "src/client/overview/entry.ts",
 };
 
 const manifestFile = ".vite/manifest.json";
 
-const assetModule = "virtual:reader-effect-ui-assets";
+const assetModule = "virtual:overview-effect-ui-assets";
 
 const Manifest = Schema.Record(
   Schema.String,
@@ -56,7 +50,7 @@ export const manifestAssets = (
 
       if (chunk === undefined) {
         throw new Error(
-          `Effect UI entry ${entry} imports missing manifest chunk ${key}. Fix: rebuild \`@rat-stack/web\`.`
+          `Effect UI entry ${entry} imports missing manifest chunk ${key}. Fix: rebuild \`@hypertask-analytics/web\`.`
         );
       }
 
@@ -154,15 +148,15 @@ export const effectUiPlugin = (): Plugin => {
 
       if (assets === undefined) {
         this.error(
-          "Effect UI server build has no client manifest. Fix: run the full `@rat-stack/web` build so its client environment finishes before SSR."
+          "Effect UI server build has no client manifest. Fix: run the full `@hypertask-analytics/web` build so its client environment finishes before SSR."
         );
       }
 
       return `export default ${JSON.stringify(assets)}`;
     },
-    name: "reader-effect-ui",
+    name: "overview-effect-ui",
     resolveId(id) {
-      return id === assetModule ? `\0${id}` : undefined;
+      return id === assetModule ? `\0${id}` : null;
     },
     sharedDuringBuild: true,
   };

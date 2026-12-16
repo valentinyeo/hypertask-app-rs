@@ -4,9 +4,8 @@ import type { BuildEnvironment, Plugin, UserConfig, ViteBuilder } from "vite";
 
 import { PrerenderTargetCollision } from "./prerender-target-collision.ts";
 import { PrerenderWorkerFailed } from "./prerender-worker-failed.ts";
-import { finalizePrerender } from "./scripts/reader-build.js";
-import { readerPrerenderOrigin } from "./src/server/prerender-origin.js";
-import { websitePagePath } from "./website-page-path.js";
+import { websitePrerenderOrigin } from "./src/server/prerender-origin.js";
+import { websitePagePath } from "./website-page-path.ts";
 
 const WorkerEntry = Schema.Struct({
   default: Schema.Struct({
@@ -77,7 +76,6 @@ export const writeWebsitePage = Effect.fnUntraced(function* writeWebsitePage(
 });
 
 const prerender = Effect.fn("website.prerender")(function* prerender(
-  root: string,
   clientDirectory: string,
   entry: string
 ) {
@@ -95,7 +93,7 @@ const prerender = Effect.fn("website.prerender")(function* prerender(
     worker.prerenderPaths,
     Effect.fnUntraced(function* prerenderRoute(route) {
       yield* websitePagePath(route);
-      const request = new Request(new URL(route, readerPrerenderOrigin));
+      const request = new Request(new URL(route, websitePrerenderOrigin));
 
       const response = yield* Effect.tryPromise({
         catch: (cause) =>
@@ -118,10 +116,8 @@ const prerender = Effect.fn("website.prerender")(function* prerender(
 
       return yield* writeWebsitePage(clientDirectory, route, html);
     }),
-    { concurrency: 32, discard: true }
+    { concurrency: 4, discard: true }
   );
-
-  yield* finalizePrerender(root, clientDirectory, worker.prerenderPaths);
 });
 
 export const websiteBuildPlugin = (): Plugin => {
@@ -145,7 +141,6 @@ export const websiteBuildPlugin = (): Plugin => {
             const path = yield* Path.Path;
 
             yield* prerender(
-              builder.config.root,
               path.resolve(client.config.root, client.config.build.outDir),
               path.resolve(ssr.config.root, ssr.config.build.outDir, entry)
             );
@@ -202,7 +197,7 @@ export const websiteBuildPlugin = (): Plugin => {
 
       serverEntry = entry?.fileName;
     },
-    name: "rat-website-build",
+    name: "hypertask-website-build",
     sharedDuringBuild: true,
   };
 };

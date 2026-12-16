@@ -1,1 +1,1 @@
-export const readerPrerenderOrigin = "http://reader-prerender.invalid";
+export const websitePrerenderOrigin = "http://website-prerender.invalid";

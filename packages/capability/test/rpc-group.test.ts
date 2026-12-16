@@ -1,5 +1,5 @@
-import { defineContract } from "@rat-stack/capability/contract";
-import { toRpcGroup } from "@rat-stack/capability/rpc-group";
+import { defineContract } from "@hypertask-analytics/capability/contract";
+import { toRpcGroup } from "@hypertask-analytics/capability/rpc-group";
 import { Schema } from "effect";
 import { expect, it } from "vitest";
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off missingEffectContext:off -- See to-toolkit.ts: a projection over a heterogeneous list erases error and requirement types at the boundary and recovers them for callers.
+// @effect-diagnostics anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off missingEffectContext:off -- This projection over a heterogeneous list erases error and requirement types at the boundary and recovers them for callers.
 import { Effect, Layer, Predicate, Schema, SchemaAST } from "effect";
 import type { Context, JsonSchema } from "effect";
 import { HttpServerRequest } from "effect/http";
@@ -31,7 +31,7 @@ import type {
   PlainSchema,
 } from "./contract.js";
 import { inputJsonSchemaOf } from "./input-json-schema.js";
-import type { RequirementsOf } from "./to-toolkit.js";
+import type { RequirementsOf } from "./contract.js";
 import { wireFailureSchema } from "./wire-failure.js";
 
 export const GROUP = "capabilities";
@@ -433,7 +433,7 @@ const provideMiddleware = (
   index: number
 ): HostMiddleware => {
   const key = HttpApiMiddleware.Service<HostMiddleware>()(
-    `@rat-stack/capability/${id}/provide/${String(index)}`,
+    `@hypertask-analytics/capability/${id}/provide/${String(index)}`,
     { error: hook.failure }
   );
 
@@ -463,7 +463,7 @@ const refusalMiddleware = (
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse>
 ): HostMiddleware => {
   const key = HttpApiMiddleware.Service<HostMiddleware>()(
-    `@rat-stack/capability/${id}/decode-refusal`
+    `@hypertask-analytics/capability/${id}/decode-refusal`
   );
 
   const layer = HttpApiMiddleware.layerSchemaErrorTransform(key, (refusal) =>

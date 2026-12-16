@@ -10,7 +10,7 @@ import {
   databaseMigrationDirectory,
   databaseSchemaFile,
 } from "../src/migrations.js";
-import { localD1Layer, localPostgresLayer } from "./local-layers.js";
+import { localD1Layer } from "./local-layers.js";
 
 const personId = Schema.decodeSync(PersonIdSchema)("migration-path-check");
 
@@ -27,7 +27,7 @@ it.effect("loads migrations when the process runs outside the package", () =>
 
         const path = yield* Path.Path;
 
-        for (const vendor of ["d1", "postgres"] as const) {
+        for (const vendor of ["d1"] as const) {
           const migrations = databaseMigrationDirectory(vendor);
           const schema = databaseSchemaFile(vendor);
 
@@ -45,13 +45,7 @@ it.effect("loads migrations when the process runs outside the package", () =>
           Effect.provide(localD1Layer)
         );
 
-        const postgresEntries = yield* RunLog.pipe(
-          Effect.flatMap((runLog) => runLog.listRecent(personId, 1)),
-          Effect.provide(localPostgresLayer)
-        );
-
         expect(d1Entries).toEqual([]);
-        expect(postgresEntries).toEqual([]);
       }),
     (originalDirectory) =>
       Effect.sync(() => {

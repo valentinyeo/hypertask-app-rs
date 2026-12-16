@@ -11,7 +11,6 @@ import type {
   Variable,
 } from "@oxlint/plugins";
 
-import { auditedStringRegexes } from "../apps/site/scripts/source-regex-policy.ts";
 import { budgetMessage } from "../tools/oxlint/landmines/finding.ts";
 
 type RuleContext = Context;
@@ -470,7 +469,10 @@ const isEffectCall = (
   );
 };
 
-const flagModules = new Set(["@rat-stack/core/flags", "@rat-stack/flags"]);
+const flagModules = new Set([
+  "@hypertask-analytics/core/flags",
+  "@hypertask-analytics/flags",
+]);
 
 const cacheConstructors = [
   "cached",
@@ -1386,7 +1388,7 @@ const watchEffectActors = defineRule({
     },
     messages: {
       unwatched:
-        'This createEffectActor result is never passed to watchActor. Without it, rat_list_actors cannot see this machine. Fix: call `watchActor("<machine>", actor)` from `@rat-stack/capability/actor-watch` after `createEffectActor`; it is a no-op until devtools provides a watcher.',
+        'This createEffectActor result is never passed to watchActor. Without it, rat_list_actors cannot see this machine. Fix: call `watchActor("<machine>", actor)` from `@hypertask-analytics/capability/actor-watch` after `createEffectActor`; it is a no-op until devtools provides a watcher.',
     },
     type: "suggestion",
   },
@@ -1525,11 +1527,7 @@ const rawSourceNames = new Set([
 const isRawSourceIdentifier = (node: ESTree.Node) =>
   node.type === "Identifier" && rawSourceNames.has(node.name);
 
-const auditedExpressions = new Set(
-  auditedStringRegexes
-    .filter((entry) => entry.reason !== "")
-    .map((entry) => entry.expression)
-);
+const auditedExpressions = new Set<string>();
 
 const auditedContentRegex = defineRule({
   create(context) {
@@ -1590,9 +1588,9 @@ const auditedContentRegex = defineRule({
     },
     messages: {
       sourceRegex:
-        "A regular expression over raw svx source is forbidden. A regex over source breaks on the nesting, fences, and quoting the parser handles. Fix: parse the source with `apps/site/scripts/svx-ast.ts` and match parsed values instead.",
+        "A regular expression over raw svx source is forbidden. A regex over source breaks on the nesting, fences, and quoting the parser handles. Fix: parse the source with a typed parser and match parsed values instead.",
       unaudited:
-        "Unaudited regular expression {{expression}}. Every content regex carries a recorded reason, so source matching stays reviewable. Fix: match a parsed value, or add the expression and its reason to `apps/site/scripts/source-regex-policy.ts`.",
+        "Unaudited regular expression {{expression}}. Every content regex carries a recorded reason, so source matching stays reviewable. Fix: match a parsed value instead.",
     },
     type: "problem",
   },

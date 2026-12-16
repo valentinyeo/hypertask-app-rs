@@ -1,7 +1,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 
-export const ratstackStateStoreName =
-  "alchemy-state-store-ratstack-state-store";
+export const hypertaskStateStoreName =
+  "alchemy-state-store-hypertask-analytics";
 
-export const ratstackState = (state = Cloudflare.state) =>
-  state({ workerName: ratstackStateStoreName });
+export const hypertaskState = (state = Cloudflare.state) =>
+  state({ workerName: hypertaskStateStoreName });

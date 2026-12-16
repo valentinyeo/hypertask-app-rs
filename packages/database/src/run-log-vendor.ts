@@ -2,7 +2,6 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle";
 import * as RuntimeContext from "alchemy/RuntimeContext";
 import { desc, eq } from "drizzle-orm";
-import type { Data } from "effect";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -11,9 +10,7 @@ import { runLogLayer } from "./run-log.js";
 import { RunLogs as D1RunLogs } from "./schema/d1.js";
 import type { DatabaseVendorResource } from "./vendor.js";
 
-export const RunLogLayer = (
-  d1: Data.TaggedEnum.Value<DatabaseVendorResource, "D1">
-) =>
+export const RunLogLayer = (d1: DatabaseVendorResource) =>
   Layer.unwrap(
     Effect.gen(function* buildD1RunLog() {
       const client = yield* Cloudflare.D1.QueryDatabase(d1.database);

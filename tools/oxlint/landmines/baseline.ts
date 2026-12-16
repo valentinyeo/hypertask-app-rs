@@ -49,7 +49,7 @@ export function budgetFindings(output: string) {
       severity !== "warning"
     ) {
       throw new Error(
-        `Unexpected Oxlint diagnostic (${code ?? "no rule"}): ${message}. The budget check needs only warnings from its budgeted rules. Fix: inspect \`packages/core/scripts/check-landmines.ts\`.`
+        `Unexpected Oxlint diagnostic (${code ?? "no rule"}): ${message}. The budget check needs only warnings from its budgeted rules. Fix: inspect \`scripts/check-landmines.ts\`.`
       );
     }
     const items = observed.get(filename) ?? [];

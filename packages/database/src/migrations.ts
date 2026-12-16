@@ -2,7 +2,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export type DatabaseMigrationVendor = "d1" | "postgres";
+export type DatabaseMigrationVendor = "d1";
 
 const databasePathFromCwd = (location: string): string =>
   path.relative(

@@ -1,5 +1,3 @@
-import { createRequire } from "node:module";
-
 import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
 
@@ -20,9 +18,6 @@ export default defineConfig({
     "skills/security-audit/**",
   ],
   jsPlugins: [
-    createRequire(
-      new URL("packages/core/package.json", import.meta.url)
-    ).resolve("@xstate/effect/oxlint"),
     "./scripts/oxlint-plugin-effect-tests.ts",
     "./scripts/oxlint-plugin-no-comments.ts",
     {
@@ -44,30 +39,6 @@ export default defineConfig({
     typeAware: true,
   },
   overrides: [
-    {
-      files: [
-        "packages/catalog/**/*.ts",
-        "apps/catalog/**/*.ts",
-        "packages/swag/**/*.ts",
-        "apps/swag/**/*.ts",
-      ],
-      rules: {
-        "unicorn/filename-case": [
-          "error",
-          { cases: { kebabCase: true, pascalCase: true } },
-        ],
-        "max-classes-per-file": ["error", 3],
-      },
-    },
-    {
-      files: ["packages/wiki/src/Wiki/**/*.ts"],
-      rules: {
-        "unicorn/filename-case": [
-          "error",
-          { cases: { kebabCase: true, pascalCase: true } },
-        ],
-      },
-    },
     {
       files: [
         "**/*.{test,spec,test-d,spec-d}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
@@ -102,16 +73,6 @@ export default defineConfig({
       files: ["apps/*/src/features/**", "apps/*/src/dev/features/**"],
       rules: {
         "rat-stack-boundaries/no-feature-transport": "error",
-      },
-    },
-    {
-      files: [
-        "apps/site/scripts/content-lib.ts",
-        "apps/site/scripts/generate-content.ts",
-        "apps/site/scripts/wiki-prose.ts",
-      ],
-      rules: {
-        "rat-stack-patterns/audited-content-regex": "error",
       },
     },
   ],
@@ -180,6 +141,5 @@ export default defineConfig({
     "typescript/promise-function-async": "off",
     "unicorn/no-useless-undefined": ["error", { checkArguments: true }],
     "unicorn/throw-new-error": "off",
-    "xstate-effect/no-inline-effect": "error",
   },
 });
