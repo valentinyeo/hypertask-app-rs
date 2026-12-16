@@ -14,6 +14,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./analytics-contracts": {
+      "types": "./src/analytics-contracts.ts",
+      "import": "./dist/analytics-contracts.js",
+      "default": "./dist/analytics-contracts.js"
+    },
     "./analytics/customers": {
       "types": "./src/analytics/customers.ts",
       "import": "./dist/analytics/customers.js",
@@ -43,6 +48,11 @@
       "types": "./src/app-config.ts",
       "import": "./dist/app-config.js",
       "default": "./dist/app-config.js"
+    },
+    "./auth/cloudflare-access": {
+      "types": "./src/auth/cloudflare-access.ts",
+      "import": "./dist/auth/cloudflare-access.js",
+      "default": "./dist/auth/cloudflare-access.js"
     },
     "./contracts": {
       "types": "./src/contracts.ts",

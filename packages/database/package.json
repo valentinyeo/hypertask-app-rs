@@ -16,6 +16,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./analytics-store": {
+      "types": "./src/analytics-store.ts",
+      "import": "./dist/analytics-store.js",
+      "default": "./dist/analytics-store.js"
+    },
     "./d1": {
       "types": "./src/d1.ts",
       "import": "./dist/d1.js",
