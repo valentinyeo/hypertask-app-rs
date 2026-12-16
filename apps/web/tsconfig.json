@@ -38,7 +38,8 @@
           {
             "include": [
               "src/client/growth/component.ts",
-              "src/client/overview/component.ts"
+              "src/client/overview/component.ts",
+              "src/client/product-health/component.ts"
             ],
             "options": {
               "allowedUnstableApis": ["effect/ui/html/Html#component"]
@@ -53,15 +54,14 @@
             }
           },
           {
-            "include": ["src/features/growth.ts", "src/features/overview.ts"],
+            "include": [
+              "src/features/growth.ts",
+              "src/features/overview.ts",
+              "src/features/product-health.ts",
+              "src/features/shell.ts"
+            ],
             "options": {
               "allowedUnstableApis": ["effect/ui/html/Html#H"]
-            }
-          },
-          {
-            "include": ["src/server/growth-page.ts"],
-            "options": {
-              "allowedUnstableApis": ["effect/ui/html/HtmlServer#renderToHtml"]
             }
           },
           {
@@ -74,9 +74,23 @@
             }
           },
           {
-            "include": ["src/server/overview-page.ts"],
+            "include": [
+              "src/server/growth-page.ts",
+              "src/server/overview-page.ts",
+              "src/server/product-health-page.ts"
+            ],
             "options": {
               "allowedUnstableApis": ["effect/ui/html/HtmlServer#renderToHtml"]
+            }
+          },
+          {
+            "include": ["test/product-health.test.ts"],
+            "options": {
+              "allowedUnstableApis": [
+                "@effect/vitest",
+                "effect/ui/html/Html#component",
+                "effect/ui/html/HtmlServer#renderToHtml"
+              ]
             }
           }
         ]
