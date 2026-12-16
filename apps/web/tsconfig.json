@@ -28,6 +28,7 @@
         "overrides": [
           {
             "include": [
+              "src/client/customers/model.ts",
               "src/client/growth/model.ts",
               "src/client/overview/model.ts"
             ],
@@ -37,6 +38,7 @@
           },
           {
             "include": [
+              "src/client/customers/component.ts",
               "src/client/growth/component.ts",
               "src/client/overview/component.ts",
               "src/client/product-health/component.ts"
@@ -55,6 +57,8 @@
           },
           {
             "include": [
+              "src/features/customer-detail.ts",
+              "src/features/customers.ts",
               "src/features/growth.ts",
               "src/features/overview.ts",
               "src/features/product-health.ts",
@@ -75,6 +79,7 @@
           },
           {
             "include": [
+              "src/server/customers-page.ts",
               "src/server/growth-page.ts",
               "src/server/overview-page.ts",
               "src/server/product-health-page.ts"
