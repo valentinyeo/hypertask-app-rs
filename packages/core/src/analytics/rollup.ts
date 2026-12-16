@@ -14,8 +14,12 @@ export type SourceStatusType = typeof SourceStatus.Type;
 export const RollupSources = Schema.Struct({
   customers: SourceStatus,
   growth: SourceStatus,
+  health: Schema.optionalKey(SourceStatus),
   mrr: SourceStatus,
+  neon: Schema.optionalKey(SourceStatus),
+  posthog: Schema.optionalKey(SourceStatus),
   productHealth: SourceStatus,
+  stripe: Schema.optionalKey(SourceStatus),
 });
 
 export const RollupSourcesSchema = RollupSources;
