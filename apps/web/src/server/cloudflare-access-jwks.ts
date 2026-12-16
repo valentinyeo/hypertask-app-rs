@@ -12,29 +12,23 @@ const decodeJwks = Schema.decodeUnknownEffect(
 
 export const fetchAccessJwks: JwksFetcher = Effect.fn(
   "CloudflareAccess.fetchJwks"
-)(function* fetchAccessJwks(teamDomain) {
-  const url = `${teamDomain.replace(/\/$/u, "")}/cdn-cgi/access/certs`;
+)(
+  function* fetchAccessJwks(teamDomain) {
+    const url = `${teamDomain.replace(/\/$/u, "")}/cdn-cgi/access/certs`;
 
-  const response = yield* HttpClient.get(url).pipe(
-    Effect.provide(FetchHttpClient.layer),
-    Effect.mapError(
-      (cause) => new AccessAuthError({ cause, reason: "invalid_signature" })
-    )
-  );
-
-  let text = "";
-
-  if (response.status >= 200 && response.status < 300) {
-    text = yield* response.text.pipe(
-      Effect.mapError(
-        (cause) => new AccessAuthError({ cause, reason: "invalid_signature" })
-      )
+    const response = yield* HttpClient.get(url).pipe(
+      Effect.provide(FetchHttpClient.layer)
     );
-  }
 
-  return yield* decodeJwks(text).pipe(
-    Effect.mapError(
-      (cause) => new AccessAuthError({ cause, reason: "invalid_signature" })
-    )
-  );
-});
+    let text = "";
+
+    if (response.status >= 200 && response.status < 300) {
+      text = yield* response.text;
+    }
+
+    return yield* decodeJwks(text);
+  },
+  Effect.mapError(
+    (cause) => new AccessAuthError({ cause, reason: "invalid_signature" })
+  )
+);

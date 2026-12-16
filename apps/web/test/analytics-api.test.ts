@@ -115,25 +115,25 @@ const base64UrlOfBytes = (bytes: Uint8Array) => {
 const base64UrlOfText = (text: string) =>
   base64UrlOfBytes(new TextEncoder().encode(text));
 
-const signJwt = (privateKey: CryptoKey, claims: TestClaims) =>
-  Effect.gen(function* signTestJwt() {
-    const header = base64UrlOfText(
-      JSON.stringify({ alg: "RS256", kid: KEY_ID })
-    );
+const signJwt = Effect.fnUntraced(function* signTestJwt(
+  privateKey: CryptoKey,
+  claims: TestClaims
+) {
+  const header = base64UrlOfText(JSON.stringify({ alg: "RS256", kid: KEY_ID }));
 
-    const body = base64UrlOfText(JSON.stringify(claims));
-    const signingInput = `${header}.${body}`;
+  const body = base64UrlOfText(JSON.stringify(claims));
+  const signingInput = `${header}.${body}`;
 
-    const signature = yield* Effect.promise(() =>
-      crypto.subtle.sign(
-        "RSASSA-PKCS1-v1_5",
-        privateKey,
-        new TextEncoder().encode(signingInput)
-      )
-    );
+  const signature = yield* Effect.promise(() =>
+    crypto.subtle.sign(
+      "RSASSA-PKCS1-v1_5",
+      privateKey,
+      new TextEncoder().encode(signingInput)
+    )
+  );
 
-    return `${signingInput}.${base64UrlOfBytes(new Uint8Array(signature))}`;
-  });
+  return `${signingInput}.${base64UrlOfBytes(new Uint8Array(signature))}`;
+});
 
 const makeAuthMaterial = Effect.fnUntraced(function* makeAuthMaterial() {
   const pair = yield* Effect.promise(() =>
