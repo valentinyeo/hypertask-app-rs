@@ -26,16 +26,22 @@ For every daily summary row:
 
 The rollup must preserve this balance across every bounded combination of movements. `run.mjs` checks all bounded integer vectors and prints the exact counterexample when the balance drifts.
 
-### Gross margin safety (expanded in Slice 2)
+### Gross margin safety (Slice 2)
 
-Gross margin derives from revenue and cost of goods sold. The rollup must guard zero revenue, never divide by zero, and keep reported margin inside the allowed range. Slice 2 adds the margin model and its exhaustive property vectors to `run.mjs`.
+Gross margin derives from revenue and cost of goods sold. `computeGrossMargin` returns a null ratio at zero revenue and a finite ratio otherwise. `run.mjs` checks the source guard, the bounded margin vectors, and the property test coverage.
 
-### Idempotent daily rollup writes (expanded in Slice 2 and Slice 9)
+### Idempotent daily rollup writes (Slice 2 and Slice 9)
 
-Re-running the daily rollup for the same day against the D1 daily summary store must converge to the same row. The write key is the day plus metric identity, so a retry updates instead of duplicating. Slice 2 and Slice 9 add the write path and its replay test to `run.mjs`.
+Re-running the daily rollup for the same day against the daily summary store must converge to the same row. The write key is the day plus metric identity, so a retry updates instead of duplicating. `run.mjs` checks the daily summary tables, migration, deterministic store key, named store spans, bounded history read, and the replay test.
 
 ## Covered files
 
+- `packages/core/src/analytics/customers.ts`
+- `packages/core/src/analytics/growth.ts`
+- `packages/core/src/analytics/mrr.ts`
+- `packages/core/src/analytics/product-health.ts`
+- `packages/core/src/analytics/rollup.ts`
+- `packages/core/test/analytics.prop.test.ts`
 - `packages/core/src/contracts.ts`
 - `packages/core/src/health.ts`
 - `packages/core/src/index.ts`
@@ -43,11 +49,13 @@ Re-running the daily rollup for the same day against the D1 daily summary store 
 - `apps/web/src/website.ts`
 - `apps/web/src/features/overview.ts`
 - `packages/database`
+- `packages/database/src/analytics-store.ts`
+- `packages/database/test/analytics-store.test.ts`
 - `.claude/skills/formal-verification/run.mjs`
 
 ## Sync commit
 
-Last synced to commit `9f47058559aa27bceb314bddbbe183ebf9d4f662` on branch `hyst-164-keep-or-cut`. Resync when any covered file changes.
+Last synced to branch `hyst-165-data-models` for Slice 2. Resync when any covered file changes.
 
 ## Running
 
