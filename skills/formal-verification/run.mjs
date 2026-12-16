@@ -94,21 +94,21 @@ checkText(
   "DailyRollupPayload with customers, growth, MRR, and product health"
 );
 checkText(
-  "analytics export",
-  "packages/core/src/analytics/index.ts",
+  "analytics subpath exports",
+  "packages/core/package.json",
   (text) =>
-    /export \* from "\.\/customers\.js"/u.test(text) &&
-    /export \* from "\.\/growth\.js"/u.test(text) &&
-    /export \* from "\.\/mrr\.js"/u.test(text) &&
-    /export \* from "\.\/product-health\.js"/u.test(text) &&
-    /export \* from "\.\/rollup\.js"/u.test(text),
-  "all analytics modules exported"
+    /"\.\/analytics\/customers"/u.test(text) &&
+    /"\.\/analytics\/growth"/u.test(text) &&
+    /"\.\/analytics\/mrr"/u.test(text) &&
+    /"\.\/analytics\/product-health"/u.test(text) &&
+    /"\.\/analytics\/rollup"/u.test(text),
+  "one subpath export per analytics module"
 );
 checkText(
-  "analytics package export",
-  "packages/core/package.json",
-  (text) => /"\.\/analytics"/u.test(text),
-  "./analytics export"
+  "analytics barrel",
+  "packages/core/src/index.ts",
+  (text) => !text.includes("analytics"),
+  "no analytics re-export from the package root"
 );
 checkText(
   "daily summary schema",

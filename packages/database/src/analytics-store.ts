@@ -1,15 +1,13 @@
-import { DailyRollupPayload } from "@hypertask-analytics/core/analytics";
-import type {
-  CustomerHealthRecordType,
-  DailyRollupPayloadType,
-  GrowthSnapshotType,
-  MrrMovementSnapshotType,
-  ProductHealthSnapshotType,
-} from "@hypertask-analytics/core/analytics";
+import type { CustomerHealthRecordType } from "@hypertask-analytics/core/analytics/customers";
+import type { GrowthSnapshotType } from "@hypertask-analytics/core/analytics/growth";
+import type { MrrMovementSnapshotType } from "@hypertask-analytics/core/analytics/mrr";
+import type { ProductHealthSnapshotType } from "@hypertask-analytics/core/analytics/product-health";
+import type { DailyRollupPayloadType } from "@hypertask-analytics/core/analytics/rollup";
+import { DailyRollupPayload } from "@hypertask-analytics/core/analytics/rollup";
 import { Context, Effect, Layer, Schema } from "effect";
 
 import { InvalidDatabaseInput } from "./invalid-database-input.js";
-import { DatabaseError } from "./model.js";
+import type { DatabaseError } from "./model.js";
 
 const LimitSchema = Schema.Int.check(
   Schema.isBetween({ maximum: 365, minimum: 1 })
@@ -81,17 +79,17 @@ export class AnalyticsStore extends Context.Service<
   }
 >()("@hypertask-analytics/database/analytics-store/AnalyticsStore") {}
 
+const latestKey = (keys: readonly string[]) => {
+  const sorted = keys.toSorted(compareDateDescending);
+
+  return sorted[0];
+};
+
 const makeMemoryAnalyticsStore = () => {
   const rollups = new Map<string, DailyRollupPayloadType>();
   const customers = new Map<string, StoredCustomer>();
   const growth = new Map<string, GrowthSnapshotType>();
   const productHealth = new Map<string, ProductHealthSnapshotType>();
-
-  const latestKey = (keys: readonly string[]) => {
-    const sorted = keys.toSorted(compareDateDescending);
-
-    return sorted[0];
-  };
 
   return AnalyticsStore.of({
     getCustomer: Effect.fn("AnalyticsStore.getCustomer")(
@@ -114,9 +112,7 @@ const makeMemoryAnalyticsStore = () => {
     ),
     getLatestGrowth: Effect.fn("AnalyticsStore.getLatestGrowth")(
       function* getLatestGrowth(windowDays) {
-        const parsed = yield* Schema.decodeEffect(LimitSchema)(
-          windowDays
-        ).pipe(
+        const parsed = yield* Schema.decodeEffect(LimitSchema)(windowDays).pipe(
           Effect.mapError(
             (cause) =>
               new InvalidDatabaseInput({ cause, operation: "getLatestGrowth" })
@@ -142,24 +138,28 @@ const makeMemoryAnalyticsStore = () => {
     ),
     getLatestProductHealth: Effect.fn("AnalyticsStore.getLatestProductHealth")(
       function* getLatestProductHealth() {
-        const key = latestKey([...productHealth.keys()]);
+        return yield* Effect.sync(() => {
+          const key = latestKey([...productHealth.keys()]);
 
-        if (key === undefined) {
-          return null;
-        }
+          if (key === undefined) {
+            return null;
+          }
 
-        return productHealth.get(key) ?? null;
+          return productHealth.get(key) ?? null;
+        });
       }
     ),
     getLatestRollup: Effect.fn("AnalyticsStore.getLatestRollup")(
       function* getLatestRollup() {
-        const key = latestKey([...rollups.keys()]);
+        return yield* Effect.sync(() => {
+          const key = latestKey([...rollups.keys()]);
 
-        if (key === undefined) {
-          return null;
-        }
+          if (key === undefined) {
+            return null;
+          }
 
-        return rollups.get(key) ?? null;
+          return rollups.get(key) ?? null;
+        });
       }
     ),
     listCustomers: Effect.fn("AnalyticsStore.listCustomers")(

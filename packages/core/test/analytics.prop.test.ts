@@ -4,9 +4,9 @@ import { Schema } from "effect";
 import {
   classifyCustomerHealth,
   computeGrossMargin,
-  computeMrrMovement,
   groupCustomersByCompany,
-} from "../src/analytics/index.js";
+} from "../src/analytics/customers.js";
+import { computeMrrMovement } from "../src/analytics/mrr.js";
 
 const MrrPointSchema = Schema.Struct({
   active: Schema.Boolean,
@@ -131,12 +131,7 @@ it.prop(
     grossMarginRatio: Schema.NullOr(Schema.Number),
     priorTasks30d: Schema.Natural,
   },
-  ({
-    activeTasks30d,
-    daysSinceActive,
-    grossMarginRatio,
-    priorTasks30d,
-  }) => {
+  ({ activeTasks30d, daysSinceActive, grossMarginRatio, priorTasks30d }) => {
     expect(
       classifyCustomerHealth({
         activeTasks30d,

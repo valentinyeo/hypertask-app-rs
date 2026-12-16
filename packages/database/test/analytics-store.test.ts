@@ -1,8 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import type {
-  CustomerHealthRecordType,
-  DailyRollupPayloadType,
-} from "@hypertask-analytics/core/analytics";
+import type { CustomerHealthRecordType } from "@hypertask-analytics/core/analytics/customers";
+import type { DailyRollupPayloadType } from "@hypertask-analytics/core/analytics/rollup";
 import { Effect } from "effect";
 
 import {

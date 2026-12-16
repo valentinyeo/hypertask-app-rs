@@ -1,9 +1,6 @@
 export { RunLog, runLogLayer } from "./run-log.js";
 
-export {
-  AnalyticsStore,
-  AnalyticsStoreMemory,
-} from "./analytics-store.js";
+export { AnalyticsStore, AnalyticsStoreMemory } from "./analytics-store.js";
 
 export { DatabaseVendor } from "./vendor.js";
 

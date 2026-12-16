@@ -92,45 +92,32 @@ export const computeNrrRatio = (
   return retainedMrrCents / startingMrrCents;
 };
 
-export const computeMrrMovement = (input: MrrMovementInput) => {
-  const previousCustomers =
-    input.previousCustomers ?? input.previous ?? [];
-
-  const currentCustomers = input.currentCustomers ?? input.current ?? [];
-
-  const trialCount = input.trialCount ?? 0;
-
-  const convertedTrialCount =
+const resolveMrrInputs = (input: MrrMovementInput) => ({
+  convertedTrialCount:
     input.convertedTrialCount ??
     input.trialConversions ??
     input.convertedTrials ??
-    0;
+    0,
+  currentCustomers: input.currentCustomers ?? input.current ?? [],
+  previousCustomers: input.previousCustomers ?? input.previous ?? [],
+  trialCount: input.trialCount ?? 0,
+});
 
-  const previousById = activeAggregates(previousCustomers);
-  const currentById = activeAggregates(currentCustomers);
-  const customerIds = new Set<string>();
+const sumMrrCents = (aggregates: Iterable<CustomerMrrAggregate>) => {
+  let total = 0;
 
-  for (const customerId of previousById.keys()) {
-    customerIds.add(customerId);
+  for (const point of aggregates) {
+    total += point.mrrCents;
   }
 
-  for (const customerId of currentById.keys()) {
-    customerIds.add(customerId);
-  }
+  return total;
+};
 
-  let startingMrrCents = 0;
-  let newMrrCents = 0;
-  let expansionMrrCents = 0;
-  let contractionMrrCents = 0;
-  let churnedMrrCents = 0;
+const countSeatsAndPayers = (aggregates: Iterable<CustomerMrrAggregate>) => {
   let paidSeats = 0;
   let payingCustomers = 0;
 
-  for (const point of previousById.values()) {
-    startingMrrCents += point.mrrCents;
-  }
-
-  for (const point of currentById.values()) {
+  for (const point of aggregates) {
     paidSeats += point.seats;
 
     if (point.mrrCents > 0) {
@@ -138,30 +125,73 @@ export const computeMrrMovement = (input: MrrMovementInput) => {
     }
   }
 
+  return { paidSeats, payingCustomers };
+};
+
+const computeMrrWaterfall = (
+  previousById: ReadonlyMap<string, CustomerMrrAggregate>,
+  currentById: ReadonlyMap<string, CustomerMrrAggregate>
+) => {
+  const waterfall = {
+    churnedMrrCents: 0,
+    contractionMrrCents: 0,
+    expansionMrrCents: 0,
+    newMrrCents: 0,
+  };
+
+  const customerIds = new Set([...previousById.keys(), ...currentById.keys()]);
+
   for (const customerId of customerIds) {
     const previous = previousById.get(customerId);
     const current = currentById.get(customerId);
 
     if (previous === undefined && current !== undefined) {
-      newMrrCents += current.mrrCents;
+      waterfall.newMrrCents += current.mrrCents;
     }
 
     if (previous !== undefined && current === undefined) {
-      churnedMrrCents += previous.mrrCents;
+      waterfall.churnedMrrCents += previous.mrrCents;
     }
 
     if (previous !== undefined && current !== undefined) {
       const delta = current.mrrCents - previous.mrrCents;
 
       if (delta > 0) {
-        expansionMrrCents += delta;
+        waterfall.expansionMrrCents += delta;
       }
 
       if (delta < 0) {
-        contractionMrrCents += -delta;
+        waterfall.contractionMrrCents += -delta;
       }
     }
   }
+
+  return waterfall;
+};
+
+export const computeMrrMovement = (input: MrrMovementInput) => {
+  const {
+    convertedTrialCount,
+    currentCustomers,
+    previousCustomers,
+    trialCount,
+  } = resolveMrrInputs(input);
+
+  const previousById = activeAggregates(previousCustomers);
+  const currentById = activeAggregates(currentCustomers);
+
+  const {
+    churnedMrrCents,
+    contractionMrrCents,
+    expansionMrrCents,
+    newMrrCents,
+  } = computeMrrWaterfall(previousById, currentById);
+
+  const startingMrrCents = sumMrrCents(previousById.values());
+
+  const { paidSeats, payingCustomers } = countSeatsAndPayers(
+    currentById.values()
+  );
 
   const endingMrrCents =
     startingMrrCents +

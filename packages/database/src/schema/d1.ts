@@ -87,10 +87,7 @@ export const DailyCustomerHealth = sqliteTable(
     stripeUrl: text("stripe_url"),
   },
   (table) => [
-    index("daily_customer_health_date_idx").on(
-      table.date,
-      table.customerId
-    ),
+    index("daily_customer_health_date_idx").on(table.date, table.customerId),
     index("daily_customer_health_customer_idx").on(
       table.customerId,
       table.date

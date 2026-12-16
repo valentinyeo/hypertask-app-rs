@@ -14,15 +14,45 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./analytics": {
-      "types": "./src/analytics/index.ts",
-      "import": "./dist/analytics/index.js",
-      "default": "./dist/analytics/index.js"
+    "./analytics/customers": {
+      "types": "./src/analytics/customers.ts",
+      "import": "./dist/analytics/customers.js",
+      "default": "./dist/analytics/customers.js"
+    },
+    "./analytics/growth": {
+      "types": "./src/analytics/growth.ts",
+      "import": "./dist/analytics/growth.js",
+      "default": "./dist/analytics/growth.js"
+    },
+    "./analytics/mrr": {
+      "types": "./src/analytics/mrr.ts",
+      "import": "./dist/analytics/mrr.js",
+      "default": "./dist/analytics/mrr.js"
+    },
+    "./analytics/product-health": {
+      "types": "./src/analytics/product-health.ts",
+      "import": "./dist/analytics/product-health.js",
+      "default": "./dist/analytics/product-health.js"
+    },
+    "./analytics/rollup": {
+      "types": "./src/analytics/rollup.ts",
+      "import": "./dist/analytics/rollup.js",
+      "default": "./dist/analytics/rollup.js"
+    },
+    "./app-config": {
+      "types": "./src/app-config.ts",
+      "import": "./dist/app-config.js",
+      "default": "./dist/app-config.js"
     },
     "./contracts": {
       "types": "./src/contracts.ts",
       "import": "./dist/contracts.js",
       "default": "./dist/contracts.js"
+    },
+    "./health": {
+      "types": "./src/health.ts",
+      "import": "./dist/health.js",
+      "default": "./dist/health.js"
     }
   },
   "scripts": {
