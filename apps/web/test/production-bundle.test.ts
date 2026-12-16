@@ -12,6 +12,11 @@ const webRoot = path.resolve(import.meta.dirname, "..");
 
 const vite = path.join(webRoot, "node_modules/.bin/vite");
 
+class BundleImportError extends Schema.TaggedError<
+  BundleImportError,
+  { readonly brand: unique symbol }
+>()("BundleImportError", { cause: Schema.Defect() }) {}
+
 const WorkerEntry = Schema.Struct({
   default: Schema.Struct({
     fetch: Schema.declare<(request: Request) => Promise<Response>>(
@@ -83,8 +88,7 @@ it.live(
         );
 
         const worker = yield* Effect.tryPromise({
-          catch: (cause) =>
-            new Error("Failed to import the built server entry", { cause }),
+          catch: (cause) => new BundleImportError({ cause }),
           try: () => import(pathToFileURL(output.serverEntry).href),
         }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(WorkerEntry)));
 

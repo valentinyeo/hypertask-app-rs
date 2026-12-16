@@ -8,8 +8,8 @@ const decodeHandoff = Schema.decodeEffect(
   Schema.fromJsonString(OverviewHandoff)
 );
 
-export const hydrateOverview = (page: Document) =>
-  Effect.gen(function* hydrateOverviewPage() {
+export const hydrateOverview = Effect.fnUntraced(
+  function* hydrateOverviewPage(page: Document) {
     const container = page.querySelector(`#${overviewRootId}`);
     const payload = page.querySelector(`#${overviewHandoffId}`);
 
@@ -30,11 +30,11 @@ export const hydrateOverview = (page: Document) =>
     container.dataset.hydrated = "true";
 
     return yield* Effect.never;
-  }).pipe(
-    Effect.scoped,
-    Effect.catchCause((cause) =>
-      Cause.hasInterruptsOnly(cause)
-        ? Effect.interrupt
-        : Effect.logError("Overview hydration failed", cause)
-    )
-  );
+  },
+  (_) => Effect.scoped(_),
+  Effect.catchCause((cause) =>
+    Cause.hasInterruptsOnly(cause)
+      ? Effect.interrupt
+      : Effect.logError("Overview hydration failed", cause)
+  )
+);

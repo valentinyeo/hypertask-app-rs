@@ -1,4 +1,3 @@
-import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import type {
@@ -8,12 +7,7 @@ import type {
 
 type OverviewHtml = Html.H<typeof OverviewMessage.Type>;
 
-type OverviewView = View.Input<typeof OverviewMessage.Type>;
-
-export const view = (
-  h: OverviewHtml,
-  model: OverviewModelValue
-): OverviewView =>
+export const view = (h: OverviewHtml, model: OverviewModelValue) =>
   h.main
     .class("mx-auto max-w-[80ch] px-4 py-8")
     .children(

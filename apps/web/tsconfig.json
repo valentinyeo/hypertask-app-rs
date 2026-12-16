@@ -49,10 +49,7 @@
           {
             "include": ["src/features/overview.ts"],
             "options": {
-              "allowedUnstableApis": [
-                "effect/ui/View#Input",
-                "effect/ui/html/Html#H"
-              ]
+              "allowedUnstableApis": ["effect/ui/html/Html#H"]
             }
           },
           {

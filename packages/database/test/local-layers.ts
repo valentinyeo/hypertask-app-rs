@@ -12,7 +12,7 @@ import { RunLogs as D1RunLogs } from "../src/schema/d1.js";
 export class ControlledClock extends Context.Service<
   ControlledClock,
   { readonly setTime: (timestamp: number) => void }
->()("@hypertask-analytics/database/test/ControlledClock") {}
+>()("@hypertask-analytics/database/test/local-layers/ControlledClock") {}
 
 const makeClock = () => {
   let now = 0;
