@@ -52,6 +52,7 @@ const renderDocument = (
 
 const renderHome = Effect.fn("website.renderHome")(function* renderHome() {
   const rendered = yield* HtmlServer.renderToHtml(OverviewPage, {});
+
   const handoff = yield* Schema.encodeEffect(OverviewHandoff)({
     props: {},
     state: rendered.state,
@@ -63,23 +64,23 @@ const renderHome = Effect.fn("website.renderHome")(function* renderHome() {
   });
 });
 
-const renderRequest = Effect.fn("website.renderRequest")(function* renderRequest(
-  request: Request
-) {
-  const { pathname } = new URL(request.url);
+const renderRequest = Effect.fn("website.renderRequest")(
+  function* renderRequest(request: Request) {
+    const { pathname } = new URL(request.url);
 
-  if (pathname === "/api/health") {
-    const payload = yield* health.handler({});
+    if (pathname === "/api/health") {
+      const payload = yield* health.handler({});
 
-    return Response.json(payload);
+      return Response.json(payload);
+    }
+
+    if (pathname === "/" || pathname === "/index.html") {
+      return yield* renderHome();
+    }
+
+    return new Response("Not found", { status: 404 });
   }
-
-  if (pathname === "/" || pathname === "/index.html") {
-    return yield* renderHome();
-  }
-
-  return new Response("Not found", { status: 404 });
-});
+);
 
 export const prerenderPaths = ["/"];
 

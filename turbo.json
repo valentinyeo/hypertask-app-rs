@@ -49,11 +49,7 @@
       "outputs": []
     },
     "check": {
-      "dependsOn": [
-        "//#check:landmines",
-        "//#lint",
-        "//#typecheck-scripts"
-      ],
+      "dependsOn": ["//#check:landmines", "//#lint", "//#typecheck-scripts"],
       "outputs": []
     }
   }

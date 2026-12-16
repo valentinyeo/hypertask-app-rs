@@ -2,13 +2,11 @@ import { Cause, Effect, Schema } from "effect";
 import { HtmlHydrate } from "effect/ui/html";
 
 import { OverviewPage } from "./component.js";
-import {
-  OverviewHandoff,
-  overviewHandoffId,
-  overviewRootId,
-} from "./model.js";
+import { OverviewHandoff, overviewHandoffId, overviewRootId } from "./model.js";
 
-const decodeHandoff = Schema.decodeEffect(Schema.fromJsonString(OverviewHandoff));
+const decodeHandoff = Schema.decodeEffect(
+  Schema.fromJsonString(OverviewHandoff)
+);
 
 export const hydrateOverview = (page: Document) =>
   Effect.gen(function* hydrateOverviewPage() {
@@ -20,6 +18,7 @@ export const hydrateOverview = (page: Document) =>
     }
 
     const { props, state } = yield* decodeHandoff(payload.textContent ?? "");
+
     const root = yield* HtmlHydrate.hydrateEffect(
       OverviewPage,
       props,

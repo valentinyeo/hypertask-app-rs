@@ -1,6 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src/**/*.ts", "test/**/*.ts", "*.config.ts", "effect-ui.ts", "website-build.ts"],
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "*.config.ts",
+    "effect-ui.ts",
+    "website-build.ts"
+  ],
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "module": "ESNext",
@@ -35,7 +41,9 @@
           {
             "include": ["src/client/overview/hydration.ts"],
             "options": {
-              "allowedUnstableApis": ["effect/ui/html/HtmlHydrate#hydrateEffect"]
+              "allowedUnstableApis": [
+                "effect/ui/html/HtmlHydrate#hydrateEffect"
+              ]
             }
           },
           {

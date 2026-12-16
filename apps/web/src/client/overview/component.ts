@@ -1,11 +1,7 @@
 import { Html } from "effect/ui/html";
 
 import { view } from "../../features/overview.js";
-import {
-  OverviewMessage,
-  OverviewModel,
-  OverviewProps,
-} from "./model.js";
+import { OverviewMessage, OverviewModel, OverviewProps } from "./model.js";
 
 export const OverviewPage = Html.component({
   name: "OverviewPage",

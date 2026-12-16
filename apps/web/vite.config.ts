@@ -23,7 +23,7 @@ export default defineConfig({
     rolldownOptions: { external: [/^cloudflare:/u] },
   },
   optimizeDeps: {
-    entries: [...Object.values(effectUiEntries)],
+    entries: Object.values(effectUiEntries),
     include: ["effect/ui", "effect/ui/html"],
   },
   resolve: { dedupe: ["effect"] },
@@ -49,9 +49,11 @@ export default defineConfig({
           // @effect-diagnostics-next-line asyncFunction:off -- Connect middleware and Vite's module loader use Promises.
           const respond = async () => {
             try {
-              const fetch = Schema.decodeUnknownSync(WebsiteEntry)(
+              const {
+                default: { fetch },
+              } = Schema.decodeUnknownSync(WebsiteEntry)(
                 await server.ssrLoadModule("/src/entry.server.ts")
-              ).default.fetch;
+              );
 
               const chunks: Uint8Array[] = [];
 

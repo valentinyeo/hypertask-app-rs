@@ -6,11 +6,20 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Predicate, Schema } from "effect";
 
 const webRoot = path.resolve(import.meta.dirname, "..");
 
 const vite = path.join(webRoot, "node_modules/.bin/vite");
+
+const WorkerEntry = Schema.Struct({
+  default: Schema.Struct({
+    fetch: Schema.declare<(request: Request) => Promise<Response>>(
+      (input): input is (request: Request) => Promise<Response> =>
+        Predicate.isFunction(input)
+    ),
+  }),
+});
 
 const build = () => {
   const outDir = mkdtempSync(path.join(tmpdir(), "hypertask-web-"));
@@ -38,6 +47,7 @@ const build = () => {
   }
 
   const html = readFileSync(path.join(outDir, "index.html"), "utf-8");
+
   const css = globSync("**/*.css", { cwd: outDir })
     .map((file) => readFileSync(path.join(outDir, file), "utf-8"))
     .join("\n");
@@ -50,51 +60,58 @@ const build = () => {
   };
 };
 
-it.live("builds the production Website bundle with the overview and health route", () =>
-  Effect.scoped(
-    Effect.gen(function* checkProductionBundle() {
-      const output = yield* Effect.acquireRelease(
-        Effect.sync(build),
-        (built) =>
-          Effect.sync(() => {
-            rmSync(built.outDir, { force: true, recursive: true });
-          })
-      );
+it.live(
+  "builds the production Website bundle with the overview and health route",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* checkProductionBundle() {
+        const output = yield* Effect.acquireRelease(
+          Effect.sync(build),
+          (built) =>
+            Effect.sync(() => {
+              rmSync(built.outDir, { force: true, recursive: true });
+            })
+        );
 
-      expect(output.html).toMatch(
-        /<h1[^>]*>Hypertask Analytics<\/h1>/u
-      );
-      expect(output.html).toContain(`<title>Hypertask Analytics</title>`);
-      expect(output.html).toMatch(/<script type="module"[^>]+src="\/assets\//u);
-      expect(output.css.replaceAll(/\s+/gu, "")).toContain("--accent:#ff1493");
+        expect(output.html).toMatch(/<h1[^>]*>Hypertask Analytics<\/h1>/u);
+        expect(output.html).toContain(`<title>Hypertask Analytics</title>`);
+        expect(output.html).toMatch(
+          /<script type="module"[^>]+src="\/assets\//u
+        );
+        expect(output.css.replaceAll(/\s+/gu, "")).toContain(
+          "--accent:#ff1493"
+        );
 
-      const worker = yield* Effect.promise(
-        () => import(pathToFileURL(output.serverEntry).href)
-      );
+        const worker = yield* Effect.tryPromise({
+          catch: (cause) =>
+            new Error("Failed to import the built server entry", { cause }),
+          try: () => import(pathToFileURL(output.serverEntry).href),
+        }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(WorkerEntry)));
 
-      const healthResponse = yield* Effect.promise(() =>
-        worker.default.fetch(new Request("https://analytics.test/api/health"))
-      );
+        const healthResponse = yield* Effect.promise(() =>
+          worker.default.fetch(new Request("https://analytics.test/api/health"))
+        );
 
-      expect(healthResponse.status).toBe(200);
-      expect(
-        yield* Effect.promise(() => healthResponse.json())
-      ).toEqual({ service: "hypertask-analytics", status: "ok" });
+        expect(healthResponse.status).toBe(200);
+        expect(yield* Effect.promise(() => healthResponse.json())).toEqual({
+          service: "hypertask-analytics",
+          status: "ok",
+        });
 
-      const homeResponse = yield* Effect.promise(() =>
-        worker.default.fetch(new Request("https://analytics.test/"))
-      );
+        const homeResponse = yield* Effect.promise(() =>
+          worker.default.fetch(new Request("https://analytics.test/"))
+        );
 
-      expect(homeResponse.status).toBe(200);
-      expect(yield* Effect.promise(() => homeResponse.text())).toContain(
-        "Hypertask Analytics"
-      );
+        expect(homeResponse.status).toBe(200);
+        expect(yield* Effect.promise(() => homeResponse.text())).toContain(
+          "Hypertask Analytics"
+        );
 
-      const missingResponse = yield* Effect.promise(() =>
-        worker.default.fetch(new Request("https://analytics.test/missing"))
-      );
+        const missingResponse = yield* Effect.promise(() =>
+          worker.default.fetch(new Request("https://analytics.test/missing"))
+        );
 
-      expect(missingResponse.status).toBe(404);
-    })
-  )
+        expect(missingResponse.status).toBe(404);
+      })
+    )
 );

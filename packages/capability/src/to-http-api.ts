@@ -29,9 +29,9 @@ import type {
   OutputOf,
   PathParamNames,
   PlainSchema,
+  RequirementsOf,
 } from "./contract.js";
 import { inputJsonSchemaOf } from "./input-json-schema.js";
-import type { RequirementsOf } from "./contract.js";
 import { wireFailureSchema } from "./wire-failure.js";
 
 export const GROUP = "capabilities";
