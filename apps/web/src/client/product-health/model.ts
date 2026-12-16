@@ -3,9 +3,9 @@ import { Schema } from "effect";
 export const SpeedDevice = Schema.Literals(["desktop", "mobile"]);
 
 export const SpeedSurfaceMetric = Schema.Struct({
-  budgetMs: Schema.Number,
+  budgetMs: Schema.Finite,
   device: SpeedDevice,
-  p50Ms: Schema.NullOr(Schema.Number),
+  p50Ms: Schema.NullOr(Schema.Finite),
   passing: Schema.NullOr(Schema.Boolean),
   surface: Schema.String,
 });
@@ -14,10 +14,10 @@ export type SpeedSurfaceMetricValue = typeof SpeedSurfaceMetric.Type;
 
 export const VerifyRunSummary = Schema.Struct({
   date: Schema.String,
-  failedFlows: Schema.Number,
-  passRate: Schema.NullOr(Schema.Number),
-  passedFlows: Schema.Number,
-  totalFlows: Schema.Number,
+  failedFlows: Schema.Finite,
+  passRate: Schema.NullOr(Schema.Finite),
+  passedFlows: Schema.Finite,
+  totalFlows: Schema.Finite,
 });
 
 export type VerifyRunSummaryValue = typeof VerifyRunSummary.Type;
