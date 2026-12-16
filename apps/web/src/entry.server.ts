@@ -9,7 +9,6 @@ import { Effect, Layer, ManagedRuntime, Schema } from "effect";
 import { HtmlServer } from "effect/ui/html";
 import overviewEffectUiAssets from "virtual:overview-effect-ui-assets";
 
-import { OverviewPage } from "./client/overview/component.js";
 import {
   OverviewHandoff,
   overviewHandoffId,
@@ -17,6 +16,7 @@ import {
 } from "./client/overview/model.js";
 import { routeAnalyticsRequest } from "./server/analytics-handlers.js";
 import { fetchAccessJwks } from "./server/cloudflare-access-jwks.js";
+import { renderOverviewPage } from "./server/overview-page.js";
 
 const EffectUiAssets = Schema.Struct({
   entryScript: Schema.String,
@@ -59,14 +59,14 @@ const renderDocument = (
   ].join("\n");
 
 const renderHome = Effect.fn("website.renderHome")(function* renderHome() {
-  const rendered = yield* HtmlServer.renderToHtml(OverviewPage, {});
+  const page = yield* renderOverviewPage();
 
   const handoff = yield* Schema.encodeEffect(OverviewHandoff)({
-    props: {},
-    state: rendered.state,
+    props: page.props,
+    state: page.state,
   });
 
-  return new Response(renderDocument(rendered.html, handoff), {
+  return new Response(renderDocument(page.html, handoff), {
     headers: { "Content-Type": "text/html; charset=utf-8" },
     status: 200,
   });
