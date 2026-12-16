@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Prove a Hypertask Analytics change works against hypertask.app by checking the overview page and /api/health on live or preview deployments, and extend coverage as new analytics screens ship.
+description: Prove a Hypertask Analytics change works against hypertask.app by checking all five HTML routes, the Cloudflare Access gate, and /api/health on live or preview deployments.
 ---
 
 # Verify Hypertask Analytics
@@ -26,18 +26,24 @@ curl --silent --show-error --output /dev/null --write-out '%{http_code} %{redire
 
 ## Drive
 
-Read `features/README.md` for the feature map, then follow `features/overview.md` for Overview.
+Read `features/README.md` for the route map, then follow the feature spec for the surface you changed:
 
-1. Run `.claude/skills/verify/run.sh --live https://hypertask.app` to verify the live Access gate and save evidence.
-2. On a preview URL or a CI runner with the app serving, open `/` and confirm the Hypertask Analytics overview page renders.
+- `features/overview.md` for `/` and `/index.html`.
+- `features/growth.md` for `/growth` and its tab and window query params.
+- `features/customers.md` for `/customers` and `/team/:customerId`.
+- `features/product-health.md` for `/health`.
+- `features/auth-and-api.md` for Cloudflare Access, `/api/health`, and the analytics API.
+
+1. Run `.claude/skills/verify/run.sh --live https://hypertask.app` to check `/api/health`, the five HTML routes, and the Access gate, and save evidence.
+2. On a preview URL or a CI runner with the app serving, confirm `/`, `/growth`, `/customers`, `/team/<id>`, and `/health` render with the shared navigation shell once and the right active route.
 3. Request `/api/health` and confirm the JSON payload reports service `hypertask-analytics` and status `ok`.
-4. As Slices 2 to 8 land, add feature guides and checks for Growth & Cohorts, Customers & Margin, Customer Detail, and Product Health.
+4. With `ACCESS_TEAM_DOMAIN` and `ACCESS_POLICY_AUD` set, confirm anonymous HTML requests return `401` at the app boundary and a valid signed Cloudflare Access JWT returns `200`.
 
 ## Evidence
 
 Every run writes structured proof JSON to `$PROOF_DIR/result.json`. When `--proof-dir` is omitted, the script creates a scratch directory with `mktemp -d /tmp/hypertask-app-proof.XXXXXX`.
 
-The proof records the target URL, HTTP status, redirect location, checks, revision, and timestamp. Keep the JSON path in the ticket or PR evidence.
+The proof records the target URL, revision, timestamp, overall `ok`, and one check per route plus `/api/health` and the Access gate. Each check records status, redirect location, and pass or fail detail. Keep the JSON path in the ticket or PR evidence.
 
 ## Cleanup
 
@@ -47,7 +53,7 @@ Delete scratch files downloaded during a run, such as saved HTML or cookie jars,
 
 `.claude/skills/verify/run.sh` is executable and supports:
 
-- `--live [url]`: verify the live Cloudflare Access gate. The URL defaults to `https://hypertask.app`.
+- `--live [url]`: check `/api/health` and the five HTML routes `/`, `/growth`, `/customers`, `/team/verify-probe`, and `/health`. The URL defaults to `https://hypertask.app`.
 - `--proof-dir <dir>`: write `result.json` into an existing or new directory.
 
-The script prints `verify ok: <proof_dir>/result.json` and exits `0` when the anonymous request returns `302` to `hypertask.cloudflareaccess.com`. It exits `1` and still writes proof JSON on any other status or redirect.
+The script prints `verify ok: <proof_dir>/result.json` and exits `0` when `/api/health` returns a valid health payload or redirects to Cloudflare Access, and every HTML route returns `200` or a `302` to `cloudflareaccess.com`. It exits `1` and still writes proof JSON on any other status, redirect, or invalid health payload.
