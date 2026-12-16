@@ -41,4 +41,4 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Check, test, and build
-        run: pnpm turbo run check test build --concurrency=2
+        run: pnpm turbo run check test build --concurrency=2 --continue

@@ -16,7 +16,7 @@ export interface D1Options {
   readonly id: string;
 }
 
-const d1Resource = Data.tagged<DatabaseVendorResource>("D1");
+const { D1: d1Resource } = Data.taggedEnum<DatabaseVendorResource>();
 
 const makeD1Vendor = Effect.fn("makeD1Vendor")(function* makeD1Vendor({
   id,
