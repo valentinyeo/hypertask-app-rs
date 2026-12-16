@@ -60,6 +60,33 @@
                 "effect/ui/html/HtmlServer#serializeState"
               ]
             }
+          },
+          {
+            "include": ["src/client/customers/model.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect/ui/UiSchema#TaggedEnum"]
+            }
+          },
+          {
+            "include": ["src/client/customers/component.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect/ui/html/Html#component"]
+            }
+          },
+          {
+            "include": [
+              "src/features/customers.ts",
+              "src/features/customer-detail.ts"
+            ],
+            "options": {
+              "allowedUnstableApis": ["effect/ui/html/Html#H"]
+            }
+          },
+          {
+            "include": ["src/server/customers-page.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect/ui/html/HtmlServer#renderToHtml"]
+            }
           }
         ]
       }
