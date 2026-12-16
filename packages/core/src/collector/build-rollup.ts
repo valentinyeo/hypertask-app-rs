@@ -153,6 +153,7 @@ const parseUtcIsoMillis = (value: string): number | null => {
   const yearOfEra = adjustedYear - era * 400;
   const monthPrime = month + (month > 2 ? -3 : 9);
   const dayOfYear = Math.floor((153 * monthPrime + 2) / 5) + day - 1;
+
   const dayOfEra =
     yearOfEra * 365 +
     Math.floor(yearOfEra / 4) -
@@ -230,7 +231,7 @@ const resolveHealthStatus = (
   return "ok";
 };
 
-const statusOf = <A>(snapshot: A | null): SourceStatusType => {
+const statusOf = (snapshot: unknown): SourceStatusType => {
   if (snapshot === null) {
     return "unavailable";
   }
@@ -354,6 +355,7 @@ const buildCustomerRecords = (
     const mrrCents = customer.active ? customer.mrrCents : 0;
     const margin = computeGrossMargin(mrrCents, aiCostCents30d);
     const segment = resolveSegment(customer);
+
     const healthFlag = classifyCustomerHealth({
       activeTasks30d,
       daysSinceActive,

@@ -408,26 +408,31 @@ it.effect(
   () =>
     Effect.gen(function* stripsExcludedAccounts() {
       const baseStripe = makeStripeSnapshot();
+
       const kept = makeCustomer("customer-kept", 3000, {
         email: "team@kept.example",
         seats: 2,
       });
+
       const internalAccount = makeCustomer("customer-internal", 4000, {
         email: "internal@alpha.example",
         internal: true,
         seats: 5,
       });
+
       const compedAccount = makeCustomer("customer-comped", 3000, {
         email: "comped@beta.example",
         comped: true,
         seats: 4,
       });
+
       const testAccount = makeCustomer("customer-test", 900, {
         email: "qa@test.example",
         seats: 1,
         test: true,
         trial: true,
       });
+
       const stripe: StripeSnapshotType = {
         ...baseStripe,
         canceledCount: 0,
