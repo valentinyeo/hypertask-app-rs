@@ -231,7 +231,9 @@ const resolveHealthStatus = (
   return "ok";
 };
 
-const statusOf = (snapshot: unknown): SourceStatusType => {
+const statusOf = (
+  snapshot: NeonSnapshotType | PostHogSnapshotType | StripeSnapshotType | null
+): SourceStatusType => {
   if (snapshot === null) {
     return "unavailable";
   }
