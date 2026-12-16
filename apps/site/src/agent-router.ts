@@ -1,0 +1,387 @@
+import type { GuideEntry } from "@rat-stack/capability/guide";
+import { contentKindLabels } from "@rat-stack/core/contracts";
+import type { ContentKindValue, SearchOutput } from "@rat-stack/core/contracts";
+
+import { agentNextActions } from "./agent-guide.js";
+import { agentPointerMarkdown } from "./bundled-content.generated.js";
+import { approximateTokens, formatBytes, utf8Bytes } from "./byte-size.js";
+import type { ContentCatalogData as ContentCatalog } from "./content-data.js";
+import { sitemapPaths } from "./content-routes.js";
+import {
+  a2aAgentCard,
+  agentSkillsIndex,
+  apiCatalog,
+  ardManifest,
+  mcpServerCard,
+  mcpToolsListExample,
+} from "./content.js";
+import { tokenmaxxTitle } from "./house-ad-copy.js";
+
+export interface AgentGuideFacts {
+  readonly tools: readonly GuideEntry[];
+  readonly toolBytes: ReadonlyMap<string, number>;
+  readonly codeModeTools: ReadonlySet<string>;
+}
+
+const tableCell = (text: string) =>
+  text.replaceAll("|", "\\|").replaceAll("\n", " ");
+
+const sizeOf = (facts: AgentGuideFacts, name: string) => {
+  const bytes = facts.toolBytes.get(name);
+
+  return bytes === undefined ? "varies" : formatBytes(bytes);
+};
+
+const callOf = (entry: GuideEntry) =>
+  `\`${entry.name}(${JSON.stringify(entry.example ?? {})})\``;
+
+const inputsOf = (entry: GuideEntry) =>
+  entry.inputs.length === 0
+    ? "none"
+    : entry.inputs
+        .map((input) => `\`${input.name}\`${input.required ? "*" : ""}`)
+        .join(", ");
+
+const jobsTable = (facts: AgentGuideFacts) =>
+  [
+    "| Job | Cheapest call | Typical size |",
+    "| --- | --- | --- |",
+    ...facts.tools.flatMap((entry) =>
+      entry.job === undefined
+        ? []
+        : [
+            `| ${tableCell(entry.job)} | ${callOf(entry)} | ${sizeOf(facts, entry.name)} |`,
+          ]
+    ),
+  ].join("\n");
+
+const toolTable = (facts: AgentGuideFacts) =>
+  [
+    "| Tool | What it does | Inputs | Typical size |",
+    "| --- | --- | --- | --- |",
+    ...facts.tools.map(
+      (entry) =>
+        `| \`${entry.method} ${entry.path}\` | ${tableCell(entry.summary)} | ${inputsOf(entry)} | ${sizeOf(facts, entry.name)} |`
+    ),
+  ].join("\n");
+
+const pageBytes = (catalog: ContentCatalog) =>
+  new Map(catalog.pages.map((page) => [page.routePath, page] as const));
+
+const childCount = (catalog: ContentCatalog, routePath: string) =>
+  catalog.pageRoutes.filter((route) => route.startsWith(`${routePath}/`))
+    .length;
+
+const isSection = (routePath: string) =>
+  /^\/[a-z][a-z-]*$/u.test(routePath) &&
+  routePath !== "/log" &&
+  routePath !== "/tokenmaxx";
+
+const markdownPath = (routePath: string) =>
+  routePath.endsWith(".md") ? routePath : `${routePath}.md`;
+
+const countLabel = (count: number, unit: string) =>
+  count < 2 ? "" : `${count} ${unit}s, `;
+
+const sectionLine = (
+  origin: string,
+  catalog: ContentCatalog,
+  routePath: string,
+  title: string,
+  bytes: number
+) => {
+  const count =
+    routePath === "/glossary"
+      ? countLabel(catalog.glossaryTerms.length, "term")
+      : countLabel(childCount(catalog, routePath), "page");
+
+  return `- [${title}](${origin}${markdownPath(routePath)}): ${count}${formatBytes(bytes)}`;
+};
+
+const repoFiles = (catalog: ContentCatalog) => {
+  const sizes = pageBytes(catalog);
+
+  return catalog.resources.filter(
+    (resource) =>
+      resource.kind === "law" &&
+      resource.routePath.endsWith(".md") &&
+      sizes.has(resource.routePath)
+  );
+};
+
+export const resourcesIndexMarkdown = (catalog: ContentCatalog) => {
+  const sizes = pageBytes(catalog);
+
+  const entries = catalog.resources.filter((resource) =>
+    resource.routePath.startsWith("/resources/")
+  );
+
+  return [
+    "# Resources",
+    "",
+    agentPointerMarkdown.trim(),
+    "",
+    `${entries.length} reference pages. Each size is the page's Markdown.`,
+    "",
+    ...entries.map(
+      (resource) =>
+        `- [${resource.title}](${resource.routePath}): ${resource.description} ${formatBytes(sizes.get(resource.routePath)?.bytes ?? 0)}.`
+    ),
+    "",
+  ].join("\n");
+};
+
+const sitemapGroup = (routePath: string) => {
+  const segments = routePath.split("/").filter((segment) => segment !== "");
+
+  return segments.length < 2 ? "Top-level pages" : `/${segments[0]}`;
+};
+
+export const sitemapMarkdown = (catalog: ContentCatalog) => {
+  const sizes = pageBytes(catalog);
+
+  const titles = new Map<string, string>(
+    catalog.resources.map((resource) => [resource.routePath, resource.title])
+  );
+
+  const paths = sitemapPaths(catalog.pageRoutes);
+  const groups = new Map<string, string[]>([["Top-level pages", []]]);
+
+  for (const path of paths) {
+    const group = sitemapGroup(path);
+    groups.set(group, [...(groups.get(group) ?? []), path]);
+  }
+
+  return [
+    "# ratstack.sh sitemap",
+    "",
+    agentPointerMarkdown.trim(),
+    "",
+    `${paths.length} pages, the same list as [sitemap.xml](/sitemap.xml). Each size is the page's Markdown.`,
+    "",
+    ...[...groups].flatMap(([group, routes]) => [
+      `## ${group}`,
+      "",
+      ...routes.map((route) => {
+        const page = sizes.get(route);
+        const title = page?.title ?? titles.get(route) ?? route;
+
+        return `- [${title}](${route})${page === undefined ? "" : `: ${formatBytes(page.bytes)}`}`;
+      }),
+      "",
+    ]),
+  ].join("\n");
+};
+
+const indexSection = (origin: string, catalog: ContentCatalog) => {
+  const sizes = pageBytes(catalog);
+
+  const sections = catalog.pages
+    .filter((page) => isSection(page.routePath))
+    .toSorted((left, right) => left.routePath.localeCompare(right.routePath))
+    .map((page) =>
+      sectionLine(origin, catalog, page.routePath, page.title, page.bytes)
+    );
+
+  const resourceCount = catalog.resources.filter((resource) =>
+    resource.routePath.startsWith("/resources/")
+  ).length;
+
+  return [
+    "## Indexes",
+    "",
+    ...sections,
+    `- [Resources](${origin}/resources.md): ${resourceCount} pages, ${formatBytes(utf8Bytes(resourcesIndexMarkdown(catalog)))}`,
+    `- [Sitemap](${origin}/sitemap.md): every page with its size, ${formatBytes(utf8Bytes(sitemapMarkdown(catalog)))}`,
+    "",
+    "Repo files:",
+    "",
+    ...repoFiles(catalog).map(
+      (resource) =>
+        `- [${resource.routePath.slice(1)}](${origin}${resource.routePath}): ${formatBytes(sizes.get(resource.routePath)?.bytes ?? 0)}. ${resource.description}`
+    ),
+    `- [llms-full.txt](${origin}/llms-full.txt): ${formatBytes(catalog.llmsFullBytes)}, ${approximateTokens(catalog.llmsFullBytes)}. All rules, lore, skills, prompts and terms. Use search for one question.`,
+  ].join("\n");
+};
+
+const discoveryCards = (origin: string, catalog: ContentCatalog) =>
+  [
+    [
+      "/.well-known/mcp.json",
+      "MCP server card",
+      JSON.stringify(mcpServerCard(origin)),
+    ],
+    [
+      "/.well-known/agent-card.json",
+      "A2A agent card",
+      JSON.stringify(a2aAgentCard(origin)),
+    ],
+    [
+      "/.well-known/ai-catalog.json",
+      "AI catalog",
+      JSON.stringify(ardManifest(origin)),
+    ],
+    [
+      "/.well-known/api-catalog",
+      "API catalog",
+      JSON.stringify(apiCatalog(origin)),
+    ],
+    [
+      "/.well-known/agent-skills/index.json",
+      "every skill with its digest",
+      JSON.stringify(agentSkillsIndex(catalog)),
+    ],
+  ] as const;
+
+const a2aBody = JSON.stringify({
+  id: 1,
+  jsonrpc: "2.0",
+  method: "message/send",
+  params: {
+    message: {
+      messageId: "1",
+      parts: [{ kind: "text", text: "What is a cartridge?" }],
+      role: "user",
+    },
+  },
+});
+
+const connectSection = (origin: string, catalog: ContentCatalog) => `## Connect
+
+- **HTTP:** \`POST ${origin}/api/<name>\` with a JSON body; no key. Full schemas are in [openapi.json](${origin}/openapi.json).
+- **MCP:** point a client at \`${origin}/mcp\`. Protocol 2026-07-28 is stateless and has no \`initialize\` handshake: every request sends \`MCP-Protocol-Version\`, \`Mcp-Method\`, and the \`params._meta\` block shown here. Older clients (2025-11-25 back to 2024-11-05) send \`initialize\` as usual and get a session of their own.
+
+\`\`\`sh
+${mcpToolsListExample(origin)}
+\`\`\`
+
+- **A2A:** \`POST ${origin}/a2a\` answers a question with search excerpts; use MCP or HTTP for the other tools.
+
+\`\`\`sh
+curl --request POST '${origin}/a2a' --header 'content-type: application/json' \\
+  --data '${a2aBody}'
+\`\`\`
+
+- **Browser:** a browser agent on any ratstack.sh page already has the read-only tools through [WebMCP](${origin}/systems/webmcp), plus \`page.*\` tools for the page it is on; on \`/search\` the search form is itself a tool.
+- **Discovery cards:** ${discoveryCards(origin, catalog)
+  .map(
+    ([path, label, card]) =>
+      `[${path}](${origin}${path}) (${label}, ${formatBytes(utf8Bytes(card))})`
+  )
+  .join(", ")}.
+- **Limits:** each IP may make 120 API or MCP requests per 60 seconds. \`execute\` also allows 6 calls per IP and 300 total per 60 seconds.
+
+### Run code: one program instead of several calls
+
+\`POST /api/execute\` or the MCP \`execute\` tool runs \`code\` as the body of an async function. Call tools as \`await tools.<name>(input)\`, and find signatures with \`await tools.$codemode.search({ query })\`. \`return\` sets \`result\`; \`console.log\` output appears in \`logs\`. Imports, \`fetch\` and \`joinInterest\` are unavailable.
+
+\`\`\`js
+const found = await tools.search({ query: "cartridges", limit: 1 });
+const page = await tools.read({ id: found.matches[0].id });
+return { title: page.title, id: page.id };
+\`\`\`
+
+\`\`\`sh
+curl --request POST '${origin}/api/execute' \\
+  --header 'content-type: application/json' \\
+  --data '{"code":"return 1 + 1"}'
+\`\`\`
+
+The response is \`{"logs":[],"result":2,"toolCalls":[],"truncated":false}\`. A failed program returns HTTP 422 with \`_tag: "ExecuteError"\`, \`kind\`, \`message\`, and the same logs, call history, and truncation fields.`;
+
+const pinsSection = (origin: string, catalog: ContentCatalog) =>
+  `## Stack pins
+
+${catalog.stackPins.map((pin) => `\`${pin.name}\` ${pin.version}`).join(", ")}. Every workspace pin is in [pins.md](${origin}/pins.md).`;
+
+const floorSection = `## Smallest useful floor
+
+Start a new project with these five pieces from the reference:
+
+1. **Strict types.** [\`tsconfig.base.json\`](https://github.com/joelhooks/rat-stack/blob/main/tsconfig.base.json) turns on \`strict\`. Once the project uses Effect, add the Effect language service rules there too; \`pnpm typecheck\` then fails on a floating Effect or an Effect warning.
+2. **Type-aware lint.** [\`oxlint.config.ts\`](https://github.com/joelhooks/rat-stack/blob/main/oxlint.config.ts).
+3. **A format check.** [\`oxfmt.config.ts\`](https://github.com/joelhooks/rat-stack/blob/main/oxfmt.config.ts), run as \`oxfmt --check\`.
+4. **Behavior tests.** Vitest; prefer properties over examples. Effect code uses \`@effect/vitest\` with \`it.effect\`, as in [\`packages/events/test/\`](https://github.com/joelhooks/rat-stack/tree/main/packages/events/test).
+5. **Hooks and CI.** [Lefthook](https://github.com/joelhooks/rat-stack/blob/main/lefthook.yml) checks staged code. The [agent guard](https://github.com/joelhooks/rat-stack/blob/main/scripts/vcs-command-policy.js) blocks hook bypasses in Pi, Claude Code and Cursor. Plain shells can bypass hooks, so [CI](https://github.com/joelhooks/rat-stack/blob/main/.github/workflows/ci.yml) checks every PR.
+
+Use Effect rules only with Effect. Verify the hook rejects a type error and the agent guard rejects \`git commit --no-verify\`.
+
+Alchemy, Effect UI, the cartridges and the content build are optional. Add each one when the project needs it.`;
+
+export const llmsText = (
+  origin: string,
+  catalog: ContentCatalog,
+  facts: AgentGuideFacts
+) => {
+  const sample = catalog.sizeSample;
+
+  return `# ratstack.sh
+
+> Rat Stack builds an app and its cloud infrastructure in one TypeScript program.
+
+## How to read this site
+
+Pages default to Markdown. Request \`Accept: text/html\` for HTML. Routes ending in \`.md\` and \`/resources\` always return Markdown. [${sample.routePath}](${origin}${sample.routePath}.md) is ${formatBytes(sample.markdownBytes)} as Markdown and at least ${formatBytes(sample.htmlBytes)} as HTML. Divide UTF-8 bytes by four to estimate tokens.
+
+## Choose the next action
+
+${jobsTable(facts)}
+
+## Tools
+
+${facts.tools.length} tools over HTTP or MCP. Code mode supports ${facts.codeModeTools.size} read-only tools. \`*\` marks required inputs. Sizes use the example or empty input.
+
+${toolTable(facts)}
+
+${connectSection(origin, catalog)}
+
+## Site graph
+
+[All cited edges](${origin}/graph.md). Routes alias IDs, e.g. \`/lore/init-runs-twice\` → \`page:/lore/init-runs-twice\`. Prefixes include \`page:\`, \`profile:\`, \`glossary:\`, \`learn:\`, \`video:\`, \`repo:\`, \`package:\`, \`news:\`, \`project:\`, \`principle:\`, \`topic:\`.
+
+- HTTP — \`POST /api/siteNeighbors\` with \`{"nodeId":"/lore/init-runs-twice","direction":"out"}\`.
+- MCP — \`siteNeighbors\` with \`{"nodeId":"glossary:effect","direction":"in","relation":"mentions-term"}\`.
+- Code mode — \`return await tools.siteNeighbors({ nodeId: "repo:effect-ts/effect", direction: "both", limit: 5 })\`.
+
+Pass \`nextOffset\` as \`offset\` until null.
+
+${indexSection(origin, catalog)}
+
+${pinsSection(origin, catalog)}
+
+${floorSection}
+
+${agentNextActions(origin, tokenmaxxTitle)}`;
+};
+
+export const searchResultsMarkdown = (
+  origin: string,
+  query: string,
+  found: typeof SearchOutput.Type,
+  kind?: ContentKindValue
+) => {
+  const shown = found.matches.length;
+
+  const count =
+    found.total > shown
+      ? `The first ${shown} of ${found.total} matches, best first.`
+      : `${shown} ${shown === 1 ? "match" : "matches"}, best first.`;
+
+  return [
+    kind === undefined
+      ? `# Search: ${query}`
+      : `# Search: ${query === "" ? "everything" : query} in ${contentKindLabels[kind]} (\`kind=${kind}\`)`,
+    "",
+    agentPointerMarkdown.trim(),
+    "",
+    `${count} Read a match with \`read({ id })\`; \`POST ${origin}/api/search\` returns the same results as JSON.`,
+    "",
+    "Explore a match with `neighbors({ slug: id, depth: 1 })` or see [how search handles invalid filters](/lore/error-model#how-do-i-handle-errors-in-effect).",
+    "",
+    ...found.matches.flatMap((match, index) => [
+      `${index + 1}. [${match.title}](${match.routePath}): ${match.kind}, id \`${match.id}\``,
+      `   ${match.excerpt}`,
+    ]),
+    "",
+  ].join("\n");
+};

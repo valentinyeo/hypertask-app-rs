@@ -1,0 +1,187 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      TURBO_API: ${{ vars.TURBO_API }}
+      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+      TURBO_RUN_SUMMARY: "true"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Use Node.js 24.18.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.18.0
+      - name: Record the tested tree
+        id: tested-tree
+        run: echo "sha=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - name: Check portable paths
+        env:
+          PATH_FENCE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/path-fence.ts --base "$PATH_FENCE_BASE"
+      - name: Enable corepack pnpm
+        run: corepack enable && corepack prepare pnpm@11.29.0 --activate
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Report added or broadened suppressions
+        continue-on-error: true
+        env:
+          SUPPRESSIONS_BASE: ${{ github.event.pull_request.base.sha }}
+        run: pnpm --silent check:suppressions --base "$SUPPRESSIONS_BASE"
+      - name: Install Lean 4.37.0 and Lake
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --output lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.0/lean-4.37.0-linux.tar.zst
+          echo "7b808df6098591a7f3ce1d473e7a6d55043683fc9fb35242db744ce871f25a43  lean.tar.zst" | sha256sum --check -
+          tar --zstd -xf lean.tar.zst
+          echo "$RUNNER_TEMP/lean-4.37.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Fetch pinned source objects
+        run: pnpm sources:fetch
+      # 6882060, 4 cores/16 GB: median N1=479s, N2=265s, N4=271s; N2 worst test=39.13% of budget.
+      - name: Check and test with a read-only remote cache
+        env:
+          LANDMINES_BASE: ${{ github.event.pull_request.base.sha }}
+          TURBO_TOKEN: ${{ secrets.TURBO_READER_TOKEN }}
+          TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
+          TURBO_CACHE: local:rw,remote:r
+        run: pnpm turbo run check test build --concurrency=2
+      - name: Report Turbo cache story
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p .turbo
+          pnpm --silent turbo:summary --surface pr --ref "$GITHUB_REF" | tee .turbo/cache-story.jsonl
+          {
+            printf '\n### Turbo cache story\n\n```json\n'
+            cat .turbo/cache-story.jsonl
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Report epistemic telemetry
+        if: always()
+        run: |
+          mkdir -p .turbo
+          pnpm --silent spec:telemetry --out .turbo/spec-telemetry.json
+          {
+            printf '\n### Epistemic telemetry\n\n```json\n'
+            cat .turbo/spec-telemetry.json
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Turbo run summaries
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: turbo-runs
+          path: |
+            .turbo/runs/*.json
+            .turbo/cache-story.jsonl
+            .turbo/spec-telemetry.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+      - name: Write the tested tree proof
+        id: tree-proof
+        if: success() && github.base_ref == 'main'
+        env:
+          TESTED_TREE: ${{ steps.tested-tree.outputs.sha }}
+        run: |
+          if ! printf '%s' "$TESTED_TREE" | grep -qxE '[0-9a-f]{40}'; then
+            echo "::warning title=No tested tree proof::Recorded tree '$TESTED_TREE' is not a 40-character hex sha."
+            exit 0
+          fi
+          if [ "$(git rev-parse 'HEAD^{tree}')" != "$TESTED_TREE" ]; then
+            echo "::warning title=No tested tree proof::HEAD moved during the run."
+            exit 0
+          fi
+          if ! git diff --quiet HEAD; then
+            echo "::warning title=No tested tree proof::Tracked files changed during the run, so the checks did not test HEAD's tree."
+            git diff --stat HEAD
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/tested-tree"
+          printf '%s\n' "$TESTED_TREE" > "$RUNNER_TEMP/tested-tree/tree"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Upload the tested tree proof
+        if: success() && github.base_ref == 'main' && steps.tree-proof.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tested-tree-${{ steps.tested-tree.outputs.sha }}
+          path: ${{ runner.temp }}/tested-tree/tree
+          if-no-files-found: error
+          retention-days: 14
+
+  main:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      TURBO_API: ${{ vars.TURBO_API }}
+      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+      TURBO_RUN_SUMMARY: "true"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Use Node.js 24.18.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.18.0
+      - name: Check portable paths
+        env:
+          PATH_FENCE_BASE: ${{ github.event.before }}
+        run: node scripts/path-fence.ts --base "$PATH_FENCE_BASE"
+      - name: Enable corepack pnpm
+        run: corepack enable && corepack prepare pnpm@11.29.0 --activate
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Lean 4.37.0 and Lake
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --output lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.0/lean-4.37.0-linux.tar.zst
+          echo "7b808df6098591a7f3ce1d473e7a6d55043683fc9fb35242db744ce871f25a43  lean.tar.zst" | sha256sum --check -
+          tar --zstd -xf lean.tar.zst
+          echo "$RUNNER_TEMP/lean-4.37.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Fetch pinned source objects
+        run: pnpm sources:fetch
+      - name: Check and test with the remote cache writer
+        env:
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
+          TURBO_CACHE: local:rw,remote:rw
+        run: pnpm turbo run check test build --concurrency=2
+      - name: Report Turbo cache story
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p .turbo
+          pnpm --silent turbo:summary --surface main --ref "$GITHUB_REF" | tee .turbo/cache-story.jsonl
+          {
+            printf '\n### Turbo cache story\n\n```json\n'
+            cat .turbo/cache-story.jsonl
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Turbo run summaries
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: turbo-runs
+          path: |
+            .turbo/runs/*.json
+            .turbo/cache-story.jsonl
+          include-hidden-files: true
+          if-no-files-found: ignore

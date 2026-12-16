@@ -1,0 +1,101 @@
+---
+title: "The fence"
+description: "The fence uses compiler checks, lint rules, and hooks to reject unsafe shortcuts."
+plain: "The fence makes the safe path enforceable, so bad shortcuts fail loudly and the rule beats the prose."
+diagram: |-
+  more durable
+    codebase
+    static analysis
+    rules
+    skills
+    style guides
+  less enforceable
+group: idea
+terms:
+  - "the fence"
+  - fence
+  - "trust ladder"
+  - "agent-friendly framework"
+sources:
+  - url: https://github.com/joelhooks/rat-stack/blob/d517135bacc49a092072bcbb75df95fd63b89f3a/packages/core/test/effect-fence-canary.test.ts
+    title: "Effect diagnostic canary"
+    publisher: "GitHub joelhooks/rat-stack"
+    note: "Strict checking must fail with the expected diagnostic for each planted bug and leave the clean control clear."
+    accessed: "2026-12-15"
+  - url: https://github.com/joelhooks/rat-stack/blob/d517135bacc49a092072bcbb75df95fd63b89f3a/packages/core/test/fixtures/effect-fence-plants.ts
+    title: "Effect diagnostic examples"
+    publisher: "GitHub joelhooks/rat-stack"
+    note: "The fixtures include a floating Effect, a nested run, a try/catch and three missing-span cases."
+    accessed: "2026-12-15"
+  - url: https://github.com/joelhooks/rat-stack/blob/main/AGENTS.md
+    title: "rat-stack/AGENTS.md at main · joelhooks/rat-stack · GitHub"
+    publisher: "GitHub joelhooks/rat-stack"
+    note: "Repo law; used for enforcing rules rather than relying on prose."
+    accessed: "2026-10-01"
+  - url: https://github.com/joelhooks/rat-stack/blob/main/oxlint.config.ts
+    title: "rat-stack/oxlint.config.ts at main · joelhooks/rat-stack · GitHub"
+    publisher: "GitHub joelhooks/rat-stack"
+    note: "Lint configuration; used for type-aware boundary and pattern checks."
+    accessed: "2026-10-01"
+  - url: https://github.com/joelhooks/rat-stack/blob/main/lefthook.yml
+    title: "rat-stack/lefthook.yml at main · joelhooks/rat-stack · GitHub"
+    publisher: "GitHub joelhooks/rat-stack"
+    note: "Commit hooks; used for the validation gate."
+    accessed: "2026-10-01"
+  - url: https://github.com/joelhooks/rat-stack/blob/main/.brain/resources/lint-rule-limits.mdfx
+    title: "rat-stack/.brain/resources/lint-rule-limits.mdfx at main · joelhooks/rat-stack · GitHub"
+    publisher: "GitHub joelhooks/rat-stack"
+    note: "Rule-limit note; used for the limits of syntax-based enforcement."
+    accessed: "2026-10-01"
+  - url: https://github.com/Effect-TS/effect-days-2026-workshop/tree/cb92574c
+    title: "Effect contributors. 2026. Effect Days 2026 workshop."
+    publisher: "Effect-TS"
+    note: "A demo that plants five compiling Effect bugs, shows the rules catching them, and turns every catch off by removing one config line."
+    accessed: "2026-12-09"
+  - url: https://github.com/vjeux/slean/tree/83b68a8c
+    title: "Chedeau, Christopher (vjeux) and contributors. 2026. slean."
+    publisher: "GitHub vjeux/slean"
+    note: "Rust rewrite of Lean 4 built by agents in parallel tracks; each track owns its crates and touches another's only for small interface fixes."
+    accessed: "2026-12-10"
+---
+
+The fence is the compiler checks, lint rules, tests, and hooks that enforce project rules.
+
+“Cheating is uncomfortable” means the repo must stop bad shortcuts. Type-aware Oxlint checks project boundaries and patterns. Strict `effect-tsrs` checks both TypeScript and [Effect](/glossary#e) diagnostics. Lefthook runs checks before a commit, and harness hooks block `git … --no-verify`.
+
+If an enforced check and a paragraph disagree, follow the enforced rule and fix the paragraph.
+
+The lint rules live in `oxlint.config.ts`, `scripts/oxlint-plugin-boundaries.ts` and `scripts/oxlint-plugin-patterns.ts`.
+The compiler reads `tsconfig.base.json`. The hooks use `lefthook.yml` and `scripts/vcs-command-policy.js`.
+
+Run `pnpm turbo run check test build --summarize` to validate a change. Do not weaken a hook to get a green result.
+
+A fence has limits. The lint rules use syntax and known aliases; they do not resolve every dynamic import, package condition, or cross-file re-export. The public Brain note [Oxlint rule limits](/resources/lint-rule-limits) lists those cases.
+
+When lint misses a case, improve the rule or boundary. These rules cannot establish whole-program behavior.
+
+## Prove the fence still catches {#prove-it-catches}
+
+Deleting one config line can silence the diagnostics. A clean build alone cannot tell you whether the checker still works.
+A floating write can then compile without running, leaving stale data behind.
+
+The gate's [canary test](https://github.com/joelhooks/rat-stack/blob/d517135bacc49a092072bcbb75df95fd63b89f3a/packages/core/test/effect-fence-canary.test.ts#L457-L519) plants bugs in temporary TypeScript files.
+Its [examples](https://github.com/joelhooks/rat-stack/blob/d517135bacc49a092072bcbb75df95fd63b89f3a/packages/core/test/fixtures/effect-fence-plants.ts) include a floating Effect, try/catch in a generator and an Effect run inside another Effect.
+The test checks the exact rule and severity for each file. A clean control must pass.
+
+The [Effect Days 2026 workshop](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/docs/workshops/afternoon/lsp-demo.md#L24-L30) teaches this as a demo. Its five planted bugs are all valid TypeScript, so the plain type check passes.
+It [removes one config line](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/docs/workshops/afternoon/lsp-demo.md#L79-L83) and every catch goes quiet.
+The [`effectFn` setting](/lore/trace-meaningful-operations#missing-span-lint) enables the missing-span diagnostic.
+
+The canary runs three missing-span examples separately from the other bugs.
+Each must trigger the `effectFnOpportunity` warning. Those warnings alone must make strict `effect-tsrs` exit with status 1.
+
+## Where to enforce a correction
+
+Lauren Tan describes five places to put a correction, from more durable to less enforceable: the codebase, static analysis, rules, skills, and style guides. She says to move a correction as high on that ladder as it can go. [Watch from 15:00](https://video.twimg.com/amplify_video/2101938030122868736/vid/avc1/3442x2160/BQlPlAZCEVPDemv1.mp4#t=900) [18:20](https://video.twimg.com/amplify_video/2101938030122868736/vid/avc1/3442x2160/BQlPlAZCEVPDemv1.mp4#t=1100).
+
+Her Dune talk describes an agent-oriented framework where each folder has an owner and process boundaries are visible in the code tree. She sums up the design goal as making the shortcut the right path. [Watch from 19:01](https://video.twimg.com/amplify_video/2101938030122868736/vid/avc1/3442x2160/BQlPlAZCEVPDemv1.mp4#t=1141) [27:45](https://video.twimg.com/amplify_video/2101938030122868736/vid/avc1/3442x2160/BQlPlAZCEVPDemv1.mp4#t=1665).
+
+[slean](https://github.com/vjeux/slean), a Rust rewrite of Lean 4, splits its agents into parallel tracks and [gives each track its own crates](https://github.com/vjeux/slean/blob/83b68a8c/AGENTS.md#L7). Another track's crate gets only small [interface](/glossary#i) fixes, named in the commit message.
+
+See [Lauren Tan's talk](/lore/poteto-lauren-tan-2500-prs-dune) for the source and [no comments](/lore/no-comments) for one house rule the fence enforces. See [tests that earn their place](/lore/tests-that-earn-their-place) for the testing law.

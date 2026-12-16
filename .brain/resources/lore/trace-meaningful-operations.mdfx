@@ -1,0 +1,278 @@
+---
+title: "Trace operations where they mean something"
+description: "Name useful operations, add safe context, and distinguish creating a span from delivering it to a backend."
+plain: "Name the operations a person needs to understand, add only safe context, and prove export separately from the span."
+diagram: |-
+  Effect.fn("X.inspect")
+    │ span: name, timing
+    │ + safe attributes
+    ▼
+  exporter + transport
+    │ delivery is a
+    ▼ separate step
+  collector receipt
+group: idea
+created_at: "2026-10-06"
+updated_at: "2026-12-09"
+terms:
+  - "Tracing span"
+  - "Trace export"
+  - "Span link"
+  - "Telemetry contract test"
+sources:
+  - url: https://developers.cloudflare.com/workers/observability/traces/spans-and-attributes/
+    title: "Cloudflare. 2026. Spans and attributes. Updated September 17, 2026."
+    publisher: "Cloudflare"
+    note: "Automatic spans include URLs, query strings, selected headers, SQL text, storage keys and metadata. These spans are separate from Effect attribute handling."
+    accessed: "2026-10-09"
+  - url: https://github.com/Effect-TS/effect/blob/67ba4e46a11ccda0b6761578bfd22c04ae00167d/packages/effect/src/Effect.ts
+    title: "Effect contributors. 2026. Effect tracing operators. Effect 4.0.0."
+    publisher: "Effect-TS"
+    note: "Named fn creates tracing spans; fnUntraced avoids that tracing boundary; withSpan and annotation operators add useful context."
+    accessed: "2026-10-06"
+  - url: https://github.com/Effect-TS/effect/blob/67ba4e46a11ccda0b6761578bfd22c04ae00167d/ai-docs/src/08_observability/20_otlp-tracing.ts
+    title: "Effect contributors. 2026. Setting up tracing with Otlp modules."
+    publisher: "Effect-TS"
+    note: "Exporters require explicit serialization and HTTP transport Layers; creating spans and exporting them are distinct operations."
+    accessed: "2026-10-06"
+  - url: https://github.com/Effect-TS/effect/blob/67ba4e46a11ccda0b6761578bfd22c04ae00167d/packages/effect/src/observability/OtlpTracer.ts
+    title: "Effect contributors. 2026. OtlpTracer."
+    publisher: "Effect-TS"
+    note: "The tracer batches completed sampled spans, sends them through an exporter, and supplies scoped flushing. This module is marked unstable in the 4.0.0 source."
+    accessed: "2026-10-06"
+  - url: https://github.com/joelhooks/rat-stack/blob/65e9465f38092e24486392f22c08f45d61230c20/packages/core/src/file-inspector.ts
+    title: "rat-stack contributors. 2026. FileInspector operation tracing."
+    publisher: "rat-stack"
+    note: "FileInspector.inspect names a useful operation with Effect.fn rather than tracing every expression."
+    accessed: "2026-10-06"
+  - url: https://github.com/joelhooks/rat-stack/blob/c7b6510e2ec09c041b4e5355f77f86a5c1279d38/packages/core/test/trace-export.test.ts
+    title: "rat-stack contributors. 2026. Trace export fixture."
+    publisher: "rat-stack"
+    note: "A supplied in-memory HTTP transport decodes the emitted OTLP JSON and checks the operation name and attribute key after scope shutdown."
+    accessed: "2026-10-06"
+  - url: https://github.com/kitlangton/effect-solutions/blob/09f82e6c5c928e7232cd32daf04d7c6a830b63f7/packages/website/docs/12-observability.md
+    title: "Langton, Kit. 2026. Observability. Effect Solutions."
+    publisher: "Kit Langton"
+    note: "The draft frames OTLP composition. Its dependency and HTTP-import examples are not this page's version authority."
+    accessed: "2026-10-06"
+  - url: https://github.com/Effect-TS/effect-days-2026-workshop/tree/cb92574c
+    title: "Effect contributors. 2026. Effect Days 2026 workshop."
+    publisher: "Effect-TS"
+    note: "Parent versus link, detached background roots, recording-tracer tests, labels versus attributes, templated span names with redaction, the effectFnOpportunity setting, and a local telemetry stack for agents."
+    accessed: "2026-12-09"
+---
+
+Telemetry means logs, metrics, and traces.
+
+Name the operation a person needs to understand. Add only context safe for that operation's telemetry.
+
+A tracing span records an operation's timing and outcome. Export is a separate delivery step.
+
+## Name meaningful operations
+
+`FileInspector.inspect` uses a named `Effect.fn`:
+
+```ts repo=rat-stack path=packages/core/src/file-inspector.ts at=65e9465f38092e24486392f22c08f45d61230c20 lines=8-25
+```
+
+Use a named `fn` for a reusable operation that deserves a span.
+Use `withSpan` around an existing Effect when that boundary carries useful meaning.
+Use `fnUntraced` for reusable functions that do not need tracing, especially small library functions and frequently executed code.
+
+Do not create a span merely because a helper exists.
+Choose boundaries that answer a question about the job's duration, dependencies or failure.
+
+Name server operations `Owner.operation`, such as `FileInspector.inspect`. Name HTTP spans `METHOD /route/:template`.
+The [Effect Days 2026 workshop naming table](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/docs/agents/telemetry.md#L9-L18) uses both shapes.
+
+## Make a missing span a lint error {#missing-span-lint}
+
+`effectFnOpportunity` reports a function or object method that returns `Effect.gen`.
+It also reports a service implementation's method that returns any Effect.
+The fix makes it `Effect.fn("Owner.operation")` or `Effect.fnUntraced`.
+
+The rule fires only with `effectFn: ["inferred-span", "untraced"]` in the language-service options.
+With the default `["span"]`, it matches only code that already traces, so it never fires.
+The [workshop config](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/tsconfig.base.json#L29-L32) explains this, and its [LSP demo](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/docs/workshops/afternoon/lsp-demo.md#L26) plants the bug.
+
+In rat-stack, the base config owns this setting. [The fence](/systems/fence) lists it with the other Effect diagnostics.
+
+## Add safe attributes deliberately
+
+A span name should remain stable across requests.
+Put safe variation in attributes instead of generating a new name for every input.
+Keep unrestricted input, credentials, request bodies and private identities out of telemetry.
+
+- **Useful context**: operation phase or bounded outcome name, a deliberate public category, or a measured count relevant to the operation.
+- **Avoid**: full request or response bodies, credentials and authorization headers, unrestricted input, or private identity.
+
+Structured attributes can outlive the request. Structure does not make a private value safe.
+
+Use `annotateCurrentSpan` when adding attributes inside the operation.
+Use `annotateSpans` when supplying annotations through an enclosing Effect.
+Review the resulting payload as well as the annotation call.
+
+### Labels filter; ids go on spans {#labels-filter}
+
+A metric label is something you filter a dashboard by. One item's id belongs on a span attribute.
+Ids as labels explode cardinality: every id starts a new series.
+The workshop slides put it as ["filter on a dashboard = metric label"](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/apps/slides/pages/telemetry/10-labels-vs-attributes.md#L26).
+
+A counter exported from a Worker carries an `isolate` label. Isolates restart and their counters start again from zero.
+Without that label, the counter reads flat or negative. Queries over it must tolerate resets.
+
+The [workshop helpers](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/apps/workshop/src/server/Telemetry.ts#L133-L160) add the label to every update.
+
+rat-stack exports no Effect metrics today. Apply this rule to the first one.
+
+## Parent when the caller waits; link on fan-out {#parent-or-link}
+
+A caller that waits for work gets that work as a child span.
+Background, batch and fan-out work starts its own root span with `root: true`.
+That root links to the spans that caused it.
+
+<HumanOnly>
+<figure class="home-sketch">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="/diagrams/trace-parent-or-link-dark.svg" width="1200" height="800" />
+<img src="/diagrams/trace-parent-or-link-light.svg" width="1200" height="800" alt="A child span starts and ends inside the waiting request. A separate flush root links back to changes A, B and C after their spans end." loading="lazy" />
+</picture>
+<figcaption>The request waits for its child. A batch can start a new trace after all three changes finish. The production tracer currently drops these links.</figcaption>
+</figure>
+</HumanOnly>
+
+<AgentOnly>
+A child span fits inside the waiting request. A later flush starts its own trace with `root: true` and links back to changes A, B and C.
+The request waits for its child. A batch can start a new trace after all three changes finish. The production tracer currently drops these links.
+</AgentOnly>
+
+Capture each cause with `Effect.option(Effect.currentSpan)` when the cause is recorded.
+Clear inherited annotations and links before the background run starts.
+
+One fan-out under a single parent becomes one unreadable trace.
+Background work left under a request hangs off a request that ended long ago.
+The workshop's [batched flush](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/apps/workshop/src/server/LiveUpdates.ts#L233-L245) and [cause capture](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/apps/workshop/src/server/LiveUpdates.ts#L292-L307) show the shape. Its [`detached` helper](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/apps/workshop/src/server/Telemetry.ts#L123-L131) clears request context.
+
+`privateTracer` drops every link in production today. The root survives; its links do not. Assert the shape with a recording tracer in tests.
+
+## Test telemetry as a contract {#telemetry-contract}
+
+A diagnostic someone reads from a trace is part of the interface.
+Test it with a recording Tracer, so dropping it fails a test instead of surfacing in an incident.
+
+- **Span names**: route templates and `Owner.operation`, never raw ids.
+- **Diagnostic reasons**: the exact sequence, such as missing, malformed, invalid, ok, expired.
+- **Refusals**: a refused operation fails its span.
+- **Privacy**: no secret or personal value in any attribute value.
+
+The workshop's [recording tracer](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/apps/workshop/test/TestApp.ts#L280-L288) and [telemetry tests](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/apps/workshop/test/Telemetry.test.ts#L175-L291) check each of these.
+In rat-stack, `apps/web/test/tracing.test.ts` records spans and asserts the private tracer keeps no attributes, events or links.
+
+## Supply an exporter, serializer and transport
+
+The exporter prepares trace data. The serializer encodes it. The transport sends it.
+
+OTLP means OpenTelemetry Protocol. A collector receives trace data.
+
+The checked fixture composes the OTLP tracer with JSON serialization and an in-memory HTTP client:
+
+```ts repo=rat-stack path=packages/core/test/trace-export.test.ts at=c7b6510e2ec09c041b4e5355f77f86a5c1279d38 lines=51-65
+```
+
+These observability modules are marked unstable in the exact 4.0.0 source.
+A stable package version does not make every exported module's API stable.
+Keep the exact pin and check its source before changing exporter composition.
+
+## Check the delivery boundary you actually exercised
+
+The fixture's transport decodes outbound JSON through a small Schema.
+It records the payload in a Ref instead of contacting a collector.
+After shutdown, the test requires the operation name and the annotation key.
+
+```ts repo=rat-stack path=packages/core/test/trace-export.test.ts at=c7b6510e2ec09c041b4e5355f77f86a5c1279d38 lines=66-79
+```
+
+The fixture observes a serialized export request. It does not prove backend acceptance, storage, or a production exporter configuration.
+
+- **Named `fn` in source**: An instrumentation boundary exists
+- **Decoded outbound request in the fixture**: This composed exporter emits the expected trace fields
+- **Collector receipt**: That collector accepted the payload
+- **A queried stored trace**: The backend retained a trace you can retrieve
+
+None of these observations substitutes for the next delivery boundary.
+
+rat-stack has no local trace, metric and log stack today. An agent can check exported telemetry only against production.
+
+The workshop runs one under its dev command. It skips the stack cleanly when no container runtime exists, a port is taken, it is switched off, or a hosted endpoint is set.
+An agent then walks metric, trace, then log against its own run before a deploy ([local stack](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/apps/workshop/src/server/LocalTelemetry.ts#L10-L160), [agent queries](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/docs/agents/telemetry.md#L7-L49)).
+
+## Native tracing includes platform data
+
+`TRACES_ENABLED` defaults to `false`. `TRACES_HEAD_SAMPLING_RATE` defaults to `0.01` and accepts finite values from zero through one.
+
+The Effect tracer drops arbitrary attributes, events and links. Its native completion attribute records only a fixed outcome.
+Its tests cover this boundary. They do not prove privacy for Cloudflare's automatic spans.
+
+Private paths also turn HTTP tracing off entirely. That is the current tradeoff: less leak risk, and no trace evidence on those routes.
+
+The workshop draws the boundary differently. It names spans by route template and redacts sensitive headers and params.
+It disables tracing only where forwarding telemetry would create more of it ([HTTP tracing](https://github.com/Effect-TS/effect-days-2026-workshop/blob/cb92574c/apps/workshop/src/server/HttpTracing.ts#L17-L87)).
+
+A templated, redacted span still shows latency and failure on the routes where incidents start. A disabled span shows nothing.
+
+[Cloudflare documents these automatic fields](https://developers.cloudflare.com/workers/observability/traces/spans-and-attributes/):
+
+- **Fetch handler**: Full URL, path, accept headers, language, user agent, geographic data and ASN
+- **Outbound fetch**: Full URL and query, selected headers, method, status and body sizes
+- **Cache operation**: Request URL, selected cache and conditional headers, and payload sizes
+- **D1 and Durable Object SQL**: SQL text; Durable Object SQL also records query bindings
+- **KV and R2**: Keys, prefixes, metadata and operation details; R2 also lists encryption-key-related fields
+- **RPC**: Method or property path, target kind and correlation IDs
+- **Email handler**: Sender, recipient and message size
+- **Root and child spans**: Worker identity, invocation/version IDs and region; root spans add outcome and timing
+
+Full URLs and query strings can contain tokens or email addresses.
+SQL bindings, storage keys and custom metadata can contain private values.
+The Effect attribute policy does not redact these platform fields.
+
+For outbound fetch, the listed headers include content-type, content-length, accept and accept-encoding.
+Fetch handlers also list accept-language.
+
+The documentation lists body sizes. Body contents, Authorization values and Cookie values are absent from that list.
+That list does not prove that all runtime versions omit other fields.
+The representation of R2 encryption-key-related fields remains unverified here.
+
+Owner approval is required before enabling native traces. Review this list and the authenticated plan before changing the flag.
+A low sampling rate reduces collection volume. It does not make captured private values safe.
+
+Mischief and RpcBackend register a per-event telemetry Layer.
+The Website builds its native tracer inside each request.
+Its development and prerender paths work without the Cloudflare runtime.
+These Layers retain no request tracer or async-context map across requests.
+
+## Keep other observers distinct
+
+[Devtools](/systems/devtools) records capability calls and watched actor lifecycles.
+[Request analytics](/systems/analytics) captures request events through its own sink.
+Neither system substitutes for trace-export evidence.
+
+Logs also have their own logger and export configuration.
+Do not claim a log was delivered because it appeared in a local console.
+
+## Common mistakes
+
+- Assume naming a span installs a collector.
+- Treat a test transport as a live backend.
+- Put every argument into telemetry for convenience.
+- Run a fan-out or background job under the request span that started it.
+- Put an id in a span name or a metric label.
+- Copy exporter settings from a different Effect version without checking its dependencies.
+
+## Effect idiom and house rule
+
+- Instrument meaningful operations and compose explicit observability Layers where the application starts and runs Effects.
+- In rat-stack, keep private values scoped and report each observed delivery boundary honestly.
+- In rat-stack, actor watching and capability recording remain their own devtools paths.
+
+Next, [run Effect at the integration boundary](/lore/run-effect-at-the-boundary) and connect observability lifetime to its runtime owner.
+Return to the [Effect reading order](/lore/effect-basics#read-next).
