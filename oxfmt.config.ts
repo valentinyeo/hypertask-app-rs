@@ -6,6 +6,8 @@ export default defineConfig({
   ignorePatterns: [
     ...(ultracite.ignorePatterns ?? []),
     "skills/security-audit/**",
+    "skills/verify/**",
+    "skills/formal-verification/**",
     "examples/**",
   ],
 });

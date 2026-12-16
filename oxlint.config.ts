@@ -16,6 +16,8 @@ export default defineConfig({
     "tools/oxlint/anti-slop/**",
     "tools/oxlint/landmines/**",
     "skills/security-audit/**",
+    "skills/verify/**",
+    "skills/formal-verification/**",
   ],
   jsPlugins: [
     "./scripts/oxlint-plugin-effect-tests.ts",
