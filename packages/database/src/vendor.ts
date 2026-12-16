@@ -1,9 +1,11 @@
 import type * as Cloudflare from "@alchemy.run/cloudflare";
 import { Context, Data } from "effect";
 
-export class DatabaseVendorResource extends Data.TaggedClass("D1")<{
-  readonly database: Cloudflare.D1.Database;
-}> {}
+export type DatabaseVendorResource = Data.TaggedEnum<{
+  D1: { readonly database: Cloudflare.D1.Database };
+}>;
+
+export const makeD1Resource = Data.tagged<DatabaseVendorResource>("D1");
 
 export class DatabaseVendor extends Context.Service<
   DatabaseVendor,

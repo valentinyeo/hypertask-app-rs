@@ -8,7 +8,7 @@ import {
   databaseSchemaFile,
 } from "./migrations.js";
 import { RunLogLayer } from "./run-log-vendor.js";
-import { DatabaseVendor, DatabaseVendorResource } from "./vendor.js";
+import { DatabaseVendor, makeD1Resource } from "./vendor.js";
 
 export interface D1Options {
   readonly id: string;
@@ -25,7 +25,7 @@ const makeD1Vendor = Effect.fn("makeD1Vendor")(function* makeD1Vendor({
 
   const database = yield* Cloudflare.D1.Database(`${id}-d1`, { migrations });
 
-  return new DatabaseVendorResource({ database });
+  return makeD1Resource({ database });
 });
 
 export const D1Vendor = (options: D1Options) =>
