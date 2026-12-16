@@ -27,13 +27,20 @@
         ],
         "overrides": [
           {
-            "include": ["src/client/overview/model.ts"],
+            "include": [
+              "src/client/customers/model.ts",
+              "src/client/overview/model.ts"
+            ],
             "options": {
               "allowedUnstableApis": ["effect/ui/UiSchema#TaggedEnum"]
             }
           },
           {
-            "include": ["src/client/overview/component.ts"],
+            "include": [
+              "src/client/customers/component.ts",
+              "src/client/overview/component.ts",
+              "src/client/product-health/component.ts"
+            ],
             "options": {
               "allowedUnstableApis": ["effect/ui/html/Html#component"]
             }
@@ -47,7 +54,13 @@
             }
           },
           {
-            "include": ["src/features/overview.ts"],
+            "include": [
+              "src/features/customer-detail.ts",
+              "src/features/customers.ts",
+              "src/features/overview.ts",
+              "src/features/product-health.ts",
+              "src/features/shell.ts"
+            ],
             "options": {
               "allowedUnstableApis": ["effect/ui/html/Html#H"]
             }
@@ -62,30 +75,23 @@
             }
           },
           {
-            "include": ["src/client/customers/model.ts"],
-            "options": {
-              "allowedUnstableApis": ["effect/ui/UiSchema#TaggedEnum"]
-            }
-          },
-          {
-            "include": ["src/client/customers/component.ts"],
-            "options": {
-              "allowedUnstableApis": ["effect/ui/html/Html#component"]
-            }
-          },
-          {
             "include": [
-              "src/features/customers.ts",
-              "src/features/customer-detail.ts"
+              "src/server/customers-page.ts",
+              "src/server/overview-page.ts",
+              "src/server/product-health-page.ts"
             ],
             "options": {
-              "allowedUnstableApis": ["effect/ui/html/Html#H"]
+              "allowedUnstableApis": ["effect/ui/html/HtmlServer#renderToHtml"]
             }
           },
           {
-            "include": ["src/server/customers-page.ts"],
+            "include": ["test/product-health.test.ts"],
             "options": {
-              "allowedUnstableApis": ["effect/ui/html/HtmlServer#renderToHtml"]
+              "allowedUnstableApis": [
+                "@effect/vitest",
+                "effect/ui/html/Html#component",
+                "effect/ui/html/HtmlServer#renderToHtml"
+              ]
             }
           }
         ]
