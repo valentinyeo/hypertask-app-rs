@@ -14,20 +14,20 @@
       "/customers",
       "/team/*",
       "/health",
-      "/api/*"
-    ]
+      "/api/*",
+    ],
   },
   "vars": {
     "ACCESS_TEAM_DOMAIN": "https://hypertask.cloudflareaccess.com",
-    "ACCESS_POLICY_AUD": "fea6a655fffebd4c7ef1eaa443e7ac559ededcce151175df17f0171d6cae8b75" // gitleaks:allow trufflehog:ignore
+    "ACCESS_POLICY_AUD": "fea6a655fffebd4c7ef1eaa443e7ac559ededcce151175df17f0171d6cae8b75", // gitleaks:allow trufflehog:ignore
   },
   "d1_databases": [
     {
       "binding": "ANALYTICS_DB",
       "database_name": "hypertask-analytics-db",
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "../../packages/database/migrations/d1"
-    }
+      "migrations_dir": "../../packages/database/migrations/d1",
+    },
   ],
   "env": {
     "preview": {
@@ -35,36 +35,36 @@
       "workers_dev": true,
       "vars": {
         "ACCESS_TEAM_DOMAIN": "https://hypertask.cloudflareaccess.com",
-        "ACCESS_POLICY_AUD": "fea6a655fffebd4c7ef1eaa443e7ac559ededcce151175df17f0171d6cae8b75" // gitleaks:allow trufflehog:ignore
+        "ACCESS_POLICY_AUD": "fea6a655fffebd4c7ef1eaa443e7ac559ededcce151175df17f0171d6cae8b75", // gitleaks:allow trufflehog:ignore
       },
       "d1_databases": [
         {
           "binding": "ANALYTICS_DB",
           "database_name": "hypertask-analytics-db",
           "database_id": "00000000-0000-0000-0000-000000000000",
-          "migrations_dir": "../../packages/database/migrations/d1"
-        }
-      ]
+          "migrations_dir": "../../packages/database/migrations/d1",
+        },
+      ],
     },
     "production": {
       "name": "hypertask-analytics-rs",
       "workers_dev": false,
       "vars": {
         "ACCESS_TEAM_DOMAIN": "https://hypertask.cloudflareaccess.com",
-        "ACCESS_POLICY_AUD": "fea6a655fffebd4c7ef1eaa443e7ac559ededcce151175df17f0171d6cae8b75" // gitleaks:allow trufflehog:ignore
+        "ACCESS_POLICY_AUD": "fea6a655fffebd4c7ef1eaa443e7ac559ededcce151175df17f0171d6cae8b75", // gitleaks:allow trufflehog:ignore
       },
       "routes": [
         { "pattern": "hypertask.app/*", "zone_name": "hypertask.app" },
-        { "pattern": "analytics.hypertask.app", "custom_domain": true }
+        { "pattern": "analytics.hypertask.app", "custom_domain": true },
       ],
       "d1_databases": [
         {
           "binding": "ANALYTICS_DB",
           "database_name": "hypertask-analytics-db",
           "database_id": "00000000-0000-0000-0000-000000000000",
-          "migrations_dir": "../../packages/database/migrations/d1"
-        }
-      ]
-    }
-  }
+          "migrations_dir": "../../packages/database/migrations/d1",
+        },
+      ],
+    },
+  },
 }
