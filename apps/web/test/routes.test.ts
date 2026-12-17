@@ -6,9 +6,18 @@ import {
   AnalyticsStore,
   AnalyticsStoreMemory,
 } from "@hypertask-analytics/database/analytics-store";
+import type {
+  D1DatabaseLike,
+  D1PreparedStatementLike,
+  D1Row,
+  D1SqlValue,
+} from "@hypertask-analytics/database/analytics-store-d1";
 import { Effect, Layer, Schema } from "effect";
 
-import { createWebsiteHandler } from "../src/entry.server.js";
+import {
+  createWebsiteFetch,
+  createWebsiteHandler,
+} from "../src/entry.server.js";
 
 const DATE = "2026-12-16";
 
@@ -277,6 +286,55 @@ const makeSigner = Effect.fnUntraced(function* makeSigner() {
   return { jwks, tamperedToken, token };
 });
 
+const toCustomerRow = (customer: CustomerHealthRecordType): D1Row => ({
+  activeTasks30d: customer.activeTasks30d,
+  aiCostCents30d: customer.aiCostCents30d,
+  companyDomain: customer.companyDomain,
+  customerId: customer.customerId,
+  daysSinceActive: customer.daysSinceActive,
+  email: customer.email,
+  grossMarginCents30d: customer.grossMarginCents30d,
+  grossMarginRatio: customer.grossMarginRatio,
+  healthFlag: customer.healthFlag,
+  lastActiveAt: customer.lastActiveAt,
+  ltvCents: customer.ltvCents,
+  mrrCents: customer.mrrCents,
+  name: customer.name,
+  priorTasks30d: customer.priorTasks30d,
+  seats: customer.seats,
+  segment: customer.segment,
+  stripeUrl: customer.stripeUrl,
+});
+
+const makeFakeAnalyticsDb = (
+  payload: DailyRollupPayloadType
+): D1DatabaseLike => {
+  const statement = (
+    sql: string,
+    values: readonly D1SqlValue[] = []
+  ): D1PreparedStatementLike => ({
+    all: () =>
+      Promise.resolve({
+        results: sql.includes("FROM daily_customer_health")
+          ? payload.customers.map(toCustomerRow)
+          : [],
+      }),
+    bind: (...next) => statement(sql, [...values, ...next]),
+    first: () =>
+      Promise.resolve(
+        sql.includes("FROM rollup_runs")
+          ? { payloadJson: JSON.stringify(payload) }
+          : null
+      ),
+    run: () => Promise.resolve({ success: true }),
+  });
+
+  return {
+    batch: () => Promise.resolve([]),
+    prepare: (sql) => statement(sql),
+  };
+};
+
 const fetchRoute = (handler: WebsiteHandler, path: string) =>
   Effect.promise(() =>
     handler.fetch(new Request(`https://analytics.test${path}`))
@@ -518,6 +576,36 @@ it.effect("serves honest empty states for all five routes", () =>
 
     expect(healthHtml).toContain("No snapshot yet");
     expectShell(healthHtml);
+  })
+);
+
+it.effect("wires Worker env bindings for Access and D1", () =>
+  Effect.gen(function* wiresWorkerEnv() {
+    const unauthorized = yield* Effect.promise(() =>
+      createWebsiteFetch(new Request("https://analytics.test/"), {
+        ACCESS_POLICY_AUD: AUDIENCE,
+        ACCESS_TEAM_DOMAIN: TEAM_DOMAIN,
+      })
+    );
+
+    expect(unauthorized.status).toBe(401);
+
+    const payload = makePayload();
+    const db = makeFakeAnalyticsDb(payload);
+
+    const customers = yield* Effect.promise(() =>
+      createWebsiteFetch(new Request("https://analytics.test/customers"), {
+        ANALYTICS_DB: db,
+      })
+    );
+
+    expect(customers.status).toBe(200);
+
+    const html = yield* textOf(customers);
+
+    expect(html).toContain("Customers &amp; Margin | Hypertask Analytics");
+    expect(html).toContain("Alpha At Risk");
+    expect(html).toContain("Alpha Paying");
   })
 );
 

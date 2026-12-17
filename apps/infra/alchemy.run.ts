@@ -14,6 +14,10 @@ export default Alchemy.Stack(
   Effect.gen(function* stack() {
     const website = yield* Website;
 
-    return { websiteUrl: website.url };
+    const database = yield* Cloudflare.D1.Database("HypertaskAnalyticsDb", {
+      name: "hypertask-analytics-db",
+    });
+
+    return { databaseId: database.databaseId, websiteUrl: website.url };
   })
 );
