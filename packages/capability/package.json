@@ -56,6 +56,11 @@
       "import": "./dist/http-api.js",
       "default": "./dist/http-api.js"
     },
+    "./http-client": {
+      "types": "./src/http-client.ts",
+      "import": "./dist/http-client.js",
+      "default": "./dist/http-client.js"
+    },
     "./rpc": {
       "types": "./src/rpc.ts",
       "import": "./dist/rpc.js",

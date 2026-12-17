@@ -13,6 +13,7 @@ export const CollectorSource = Schema.Literals([
   "neon",
   "posthog",
   "health",
+  "rollup",
 ]);
 
 export type CollectorSourceType = typeof CollectorSource.Type;

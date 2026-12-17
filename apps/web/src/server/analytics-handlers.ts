@@ -332,7 +332,10 @@ const dispatchAnalyticsRequest = Effect.fn("AnalyticsApi.routeRequest")(
   ) {
     const { pathname } = new URL(request.url);
 
-    if (pathname === "/api/rollup/daily" && request.method === "PUT") {
+    if (
+      pathname === "/api/rollup/daily" &&
+      (request.method === "PUT" || request.method === "POST")
+    ) {
       return yield* handleRollupRequest(request, options);
     }
 

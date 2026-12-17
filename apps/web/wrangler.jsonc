@@ -27,6 +27,7 @@
       "database_name": "hypertask-analytics-db",
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "../../packages/database/migrations/d1",
+      "migrations_pattern": "../../packages/database/migrations/d1/*/migration.sql",
     },
   ],
   "env": {
@@ -43,6 +44,7 @@
           "database_name": "hypertask-analytics-db",
           "database_id": "00000000-0000-0000-0000-000000000000",
           "migrations_dir": "../../packages/database/migrations/d1",
+          "migrations_pattern": "../../packages/database/migrations/d1/*/migration.sql",
         },
       ],
     },
@@ -63,6 +65,7 @@
           "database_name": "hypertask-analytics-db",
           "database_id": "00000000-0000-0000-0000-000000000000",
           "migrations_dir": "../../packages/database/migrations/d1",
+          "migrations_pattern": "../../packages/database/migrations/d1/*/migration.sql",
         },
       ],
     },
