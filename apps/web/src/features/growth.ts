@@ -466,22 +466,24 @@ export const view = (
   props: GrowthPropsType,
   model: GrowthModelValue
 ) =>
-  h.div.class("contents").children(
-    renderShellHeader(h, "/growth"),
-    h.main
-      .class("mx-auto max-w-[80ch] px-4 py-8")
-      .children(
-        h.header
-          .class("mb-section")
-          .children(
-            h.h1.class("text-foreground").children("Growth & Cohorts"),
-            h.p
-              .class("text-muted-foreground")
-              .children(
-                "Acquisition, weekly cohort retention, and tracking integrity."
-              )
-          ),
-        controlsView(h, model),
-        snapshotBodyView(h, props.snapshot, model)
-      )
-  );
+  h.div
+    .class("contents")
+    .children(
+      renderShellHeader(h, "/growth"),
+      h.main
+        .class("mx-auto max-w-[80ch] px-4 py-8")
+        .children(
+          h.header
+            .class("mb-section")
+            .children(
+              h.h1.class("text-foreground").children("Growth & Cohorts"),
+              h.p
+                .class("text-muted-foreground")
+                .children(
+                  "Acquisition, weekly cohort retention, and tracking integrity."
+                )
+            ),
+          controlsView(h, model),
+          snapshotBodyView(h, props.snapshot, model)
+        )
+    );

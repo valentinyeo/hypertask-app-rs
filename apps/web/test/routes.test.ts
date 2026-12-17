@@ -420,9 +420,7 @@ it.effect("applies growth and customer query params", () =>
     expect(growthHtml).toContain("Data Integrity");
     expect(growthHtml).toContain("Tracking drift detected");
     expect(growthHtml).toContain("Days with drift: 1");
-    expect(growthHtml).toMatch(
-      /aria-pressed="true"[^>]*>90 days<\/button>/u
-    );
+    expect(growthHtml).toMatch(/aria-pressed="true"[^>]*>90 days<\/button>/u);
     expect(growthHtml).toMatch(
       /aria-pressed="true"[^>]*>Data Integrity<\/button>/u
     );

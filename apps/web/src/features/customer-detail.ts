@@ -19,28 +19,30 @@ import { renderShellHeader } from "./shell.js";
 type CustomerDetailHtml = Html.H<never>;
 
 const renderMissingCustomer = (h: CustomerDetailHtml) =>
-  h.div.class("contents").children(
-    renderShellHeader(h, "/customers"),
-    h.main
-      .class("mx-auto max-w-[100ch] px-4 py-8")
-      .children(
-        h.header
-          .class("mb-section flex flex-col gap-2")
-          .children(
-            h.p
-              .class("m-0")
-              .children(
-                h.a.attr("href", "/team").children("Back to Customers")
-              ),
-            h.h1.class("m-0 text-foreground").children("Customer not found"),
-            h.p
-              .class("m-0 text-muted-foreground")
-              .children(
-                "No customer matches this id in the latest daily rollup."
-              )
-          )
-      )
-  );
+  h.div
+    .class("contents")
+    .children(
+      renderShellHeader(h, "/customers"),
+      h.main
+        .class("mx-auto max-w-[100ch] px-4 py-8")
+        .children(
+          h.header
+            .class("mb-section flex flex-col gap-2")
+            .children(
+              h.p
+                .class("m-0")
+                .children(
+                  h.a.attr("href", "/team").children("Back to Customers")
+                ),
+              h.h1.class("m-0 text-foreground").children("Customer not found"),
+              h.p
+                .class("m-0 text-muted-foreground")
+                .children(
+                  "No customer matches this id in the latest daily rollup."
+                )
+            )
+        )
+    );
 
 const renderHealthAlert = (h: CustomerDetailHtml, alertText: string) =>
   h.div
@@ -130,41 +132,45 @@ export const view = (
 
   const alertText = healthAlertText(customer);
 
-  return h.div.class("contents").children(
-    renderShellHeader(h, `/team/${customer.customerId}`),
-    h.main
-      .class("mx-auto max-w-[110ch] px-4 py-8")
-      .children(
-        h.header
-          .class("mb-section flex flex-col gap-2")
-          .children(
-            h.p
-              .class("m-0")
-              .children(
-                h.a.attr("href", "/team").children("Back to Customers")
-              ),
-            h.div
-              .class("flex flex-wrap items-center justify-between gap-3")
-              .children(
-                h.div
-                  .class("flex flex-col gap-1")
-                  .children(
-                    h.h1.class("m-0 text-foreground").children(customer.name),
-                    h.p
-                      .class("m-0 text-muted-foreground")
-                      .children(`${customer.email} · ${customer.companyDomain}`)
-                  ),
-                h.span
-                  .class(
-                    "inline-block border px-2 py-1 text-sm",
-                    customerHealthBadgeClass(customer.healthFlag)
-                  )
-                  .children(customerHealthLabel(customer.healthFlag))
-              )
-          ),
-        alertText !== null && renderHealthAlert(h, alertText),
-        renderDetailGrid(h, customer),
-        renderStripeSection(h, customer.stripeUrl)
-      )
-  );
+  return h.div
+    .class("contents")
+    .children(
+      renderShellHeader(h, `/team/${customer.customerId}`),
+      h.main
+        .class("mx-auto max-w-[110ch] px-4 py-8")
+        .children(
+          h.header
+            .class("mb-section flex flex-col gap-2")
+            .children(
+              h.p
+                .class("m-0")
+                .children(
+                  h.a.attr("href", "/team").children("Back to Customers")
+                ),
+              h.div
+                .class("flex flex-wrap items-center justify-between gap-3")
+                .children(
+                  h.div
+                    .class("flex flex-col gap-1")
+                    .children(
+                      h.h1.class("m-0 text-foreground").children(customer.name),
+                      h.p
+                        .class("m-0 text-muted-foreground")
+                        .children(
+                          `${customer.email} · ${customer.companyDomain}`
+                        )
+                    ),
+                  h.span
+                    .class(
+                      "inline-block border px-2 py-1 text-sm",
+                      customerHealthBadgeClass(customer.healthFlag)
+                    )
+                    .children(customerHealthLabel(customer.healthFlag))
+                )
+            ),
+          alertText !== null && renderHealthAlert(h, alertText),
+          renderDetailGrid(h, customer),
+          renderStripeSection(h, customer.stripeUrl)
+        )
+    );
 };

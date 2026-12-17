@@ -126,9 +126,7 @@ it.live(
         );
 
         expect(customersResponse.status).toBe(200);
-        expect(
-          yield* Effect.promise(() => customersResponse.text())
-        ).toContain(
+        expect(yield* Effect.promise(() => customersResponse.text())).toContain(
           "<title>Customers &amp; Margin | Hypertask Analytics</title>"
         );
 

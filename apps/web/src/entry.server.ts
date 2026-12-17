@@ -76,8 +76,7 @@ const renderDocument = (
         `<link rel="modulepreload" crossorigin href="${escapeHtml(href)}">`
     ),
     ...assets.stylesheets.map(
-      (href) =>
-        `<link rel="stylesheet" crossorigin href="${escapeHtml(href)}">`
+      (href) => `<link rel="stylesheet" crossorigin href="${escapeHtml(href)}">`
     ),
     `<script type="application/json" id="${overviewHandoffId}">${HtmlServer.serializeState(handoff)}</script>`,
     `</head><body><div id="${overviewRootId}">${html}</div>`,
@@ -92,8 +91,7 @@ const renderPageDocument = (html: string, title: string) =>
     '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">',
     `<title>${escapeHtml(title)}</title>`,
     ...assets.stylesheets.map(
-      (href) =>
-        `<link rel="stylesheet" crossorigin href="${escapeHtml(href)}">`
+      (href) => `<link rel="stylesheet" crossorigin href="${escapeHtml(href)}">`
     ),
     "</head>",
     `<body>${html}</body>`,
@@ -299,11 +297,7 @@ const renderCustomerDetailRoute = Effect.fn(
     return htmlPageResponse(html, CUSTOMER_NOT_FOUND_TITLE, 404);
   }
 
-  return htmlPageResponse(
-    html,
-    `${customer.name} | ${OVERVIEW_TITLE}`,
-    200
-  );
+  return htmlPageResponse(html, `${customer.name} | ${OVERVIEW_TITLE}`, 200);
 });
 
 const renderHealthRoute = Effect.fn("website.renderHealthRoute")(
