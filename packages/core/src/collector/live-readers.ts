@@ -513,34 +513,41 @@ const customerDetailsOf = (
   };
 };
 
+const decodeCouponObject = Schema.decodeUnknownOption(StripeCoupon);
+
+const decodePromotionCodeObject =
+  Schema.decodeUnknownOption(StripePromotionCode);
+
+const decodeDiscountObject = Schema.decodeUnknownOption(StripeDiscount);
+
 const couponIsFullDiscount = (
   coupon: StripeCouponRefType | null | undefined
 ) => {
-  if (coupon === undefined || coupon === null || typeof coupon === "string") {
+  const decoded = decodeCouponObject(coupon);
+
+  if (Option.isNone(decoded)) {
     return false;
   }
 
-  const percentOff = coupon.percent_off;
+  const percentOff = decoded.value.percent_off;
 
   return percentOff !== undefined && percentOff !== null && percentOff >= 100;
 };
 
 const discountIsFull = (discount: StripeDiscountRefType) => {
-  if (typeof discount === "string") {
+  const decoded = decodeDiscountObject(discount);
+
+  if (Option.isNone(decoded)) {
     return false;
   }
 
-  const promoCoupon =
-    discount.promotion_code !== undefined &&
-    discount.promotion_code !== null &&
-    typeof discount.promotion_code !== "string"
-      ? discount.promotion_code.coupon
-      : undefined;
+  const promo = decodePromotionCodeObject(decoded.value.promotion_code);
+  const promoCoupon = Option.isSome(promo) ? promo.value.coupon : undefined;
 
   return (
-    couponIsFullDiscount(discount.coupon) ||
+    couponIsFullDiscount(decoded.value.coupon) ||
     couponIsFullDiscount(promoCoupon) ||
-    couponIsFullDiscount(discount.source?.coupon)
+    couponIsFullDiscount(decoded.value.source?.coupon)
   );
 };
 
