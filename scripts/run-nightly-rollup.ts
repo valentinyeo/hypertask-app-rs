@@ -5,6 +5,11 @@ import {
 } from "@hypertask-analytics/core/collector/build-rollup";
 import type { DailyRollupReaders } from "@hypertask-analytics/core/collector/build-rollup";
 import {
+  posthogLiveReader,
+  publishDailyRollup,
+  stripeLiveReader,
+} from "@hypertask-analytics/core/collector/live-readers";
+import {
   CollectorSourceError,
   HealthSnapshot,
   NeonSnapshot,
@@ -18,7 +23,16 @@ import type {
   PostHogSnapshotReader,
   StripeSnapshotReader,
 } from "@hypertask-analytics/core/collector/sources";
-import { Config, DateTime, Effect, FileSystem, Path, Schema } from "effect";
+import {
+  Config,
+  DateTime,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  Schema,
+} from "effect";
+import { FetchHttpClient } from "effect/http";
 
 const RunnerConfig = Config.all({
   date: Config.String("ROLLUP_DATE").pipe(Config.withDefault("")),
@@ -32,12 +46,33 @@ const RunnerConfig = Config.all({
     Config.withDefault("")
   ),
   outputPath: Config.String("ROLLUP_OUTPUT_PATH").pipe(Config.withDefault("")),
+  posthogApiHost: Config.String("POSTHOG_API_HOST").pipe(
+    Config.withDefault("https://eu.posthog.com")
+  ),
+  posthogApiKey: Config.String("POSTHOG_API_KEY").pipe(Config.withDefault("")),
+  posthogProjectId: Config.String("POSTHOG_PROJECT_ID").pipe(
+    Config.withDefault("236160")
+  ),
   posthogSnapshotPath: Config.String("ROLLUP_POSTHOG_SNAPSHOT_PATH").pipe(
     Config.withDefault("")
   ),
+  publisherClientId: Config.String("ROLLUP_PUBLISHER_CLIENT_ID").pipe(
+    Config.withDefault("")
+  ),
+  publisherToken: Config.String("ROLLUP_PUBLISHER_TOKEN").pipe(
+    Config.withDefault("")
+  ),
+  rollupCfAccessClientId: Config.String("ROLLUP_CF_ACCESS_CLIENT_ID").pipe(
+    Config.withDefault("")
+  ),
+  rollupCfAccessClientSecret: Config.String(
+    "ROLLUP_CF_ACCESS_CLIENT_SECRET"
+  ).pipe(Config.withDefault("")),
+  stripeKey: Config.String("STRIPE_KEY").pipe(Config.withDefault("")),
   stripeSnapshotPath: Config.String("ROLLUP_STRIPE_SNAPSHOT_PATH").pipe(
     Config.withDefault("")
   ),
+  targetUrl: Config.String("ROLLUP_TARGET_URL").pipe(Config.withDefault("")),
 });
 
 const readSnapshotText = Effect.fnUntraced(function* readSnapshotText(
@@ -137,6 +172,50 @@ const createHealthReader = (filePath: string): HealthSnapshotReader => ({
   ),
 });
 
+interface StripeReaderConfig {
+  readonly stripeKey: string;
+  readonly stripeSnapshotPath: string;
+}
+
+interface PostHogReaderConfig {
+  readonly posthogApiHost: string;
+  readonly posthogApiKey: string;
+  readonly posthogProjectId: string;
+  readonly posthogSnapshotPath: string;
+}
+
+const createStripeSourceReader = (
+  config: StripeReaderConfig
+): StripeSnapshotReader => {
+  if (config.stripeSnapshotPath.trim() !== "") {
+    return createStripeReader(config.stripeSnapshotPath);
+  }
+
+  if (config.stripeKey.trim() !== "") {
+    return stripeLiveReader({ apiKey: config.stripeKey });
+  }
+
+  return createStripeReader(config.stripeSnapshotPath);
+};
+
+const createPostHogSourceReader = (
+  config: PostHogReaderConfig
+): PostHogSnapshotReader => {
+  if (config.posthogSnapshotPath.trim() !== "") {
+    return createPostHogReader(config.posthogSnapshotPath);
+  }
+
+  if (config.posthogApiKey.trim() !== "") {
+    return posthogLiveReader({
+      apiKey: config.posthogApiKey,
+      host: config.posthogApiHost,
+      projectId: config.posthogProjectId,
+    });
+  }
+
+  return createPostHogReader(config.posthogSnapshotPath);
+};
+
 const main = Effect.fn("NightlyRollup.main")(function* main() {
   const config = yield* RunnerConfig;
   const now = yield* DateTime.now;
@@ -151,8 +230,8 @@ const main = Effect.fn("NightlyRollup.main")(function* main() {
   const readers: DailyRollupReaders = {
     health: createHealthReader(config.healthSnapshotPath),
     neon: createNeonReader(config.neonSnapshotPath),
-    posthog: createPostHogReader(config.posthogSnapshotPath),
-    stripe: createStripeReader(config.stripeSnapshotPath),
+    posthog: createPostHogSourceReader(config),
+    stripe: createStripeSourceReader(config),
   };
 
   const payload = yield* collectDailyRollup({
@@ -163,7 +242,9 @@ const main = Effect.fn("NightlyRollup.main")(function* main() {
 
   const summary = formatDryRunSummary(payload);
 
-  if (!dryRun && config.outputPath.trim() !== "") {
+  const outputWritten = !dryRun && config.outputPath.trim() !== "";
+
+  if (outputWritten) {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
 
@@ -173,9 +254,38 @@ const main = Effect.fn("NightlyRollup.main")(function* main() {
     );
   }
 
+  const targetUrl = config.targetUrl.trim();
+  const publisherToken = config.publisherToken.trim();
+  let published = false;
+
+  if (!dryRun && targetUrl !== "" && publisherToken !== "") {
+    const publisherClientId = config.publisherClientId.trim();
+    const cfAccessClientId = config.rollupCfAccessClientId.trim();
+    const cfAccessClientSecret = config.rollupCfAccessClientSecret.trim();
+
+    yield* publishDailyRollup({
+      cfAccessClientId: cfAccessClientId === "" ? undefined : cfAccessClientId,
+      cfAccessClientSecret:
+        cfAccessClientSecret === "" ? undefined : cfAccessClientSecret,
+      payload,
+      publisherClientId:
+        publisherClientId === "" ? undefined : publisherClientId,
+      publisherToken,
+      targetUrl,
+    });
+
+    published = true;
+  }
+
   yield* Effect.logInfo(
-    dryRun ? summary : `${summary}\noutputWritten: ${config.outputPath !== ""}`
+    dryRun
+      ? summary
+      : `${summary}\noutputWritten: ${outputWritten}${published ? "\npublished: true" : ""}`
   );
 });
 
-NodeRuntime.runMain(main().pipe(Effect.provide(NodeServices.layer)));
+NodeRuntime.runMain(
+  main().pipe(
+    Effect.provide(Layer.merge(NodeServices.layer, FetchHttpClient.layer))
+  )
+);

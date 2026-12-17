@@ -64,6 +64,11 @@
       "import": "./dist/collector/exclusions.js",
       "default": "./dist/collector/exclusions.js"
     },
+    "./collector/live-readers": {
+      "types": "./src/collector/live-readers.ts",
+      "import": "./dist/collector/live-readers.js",
+      "default": "./dist/collector/live-readers.js"
+    },
     "./collector/sources": {
       "types": "./src/collector/sources.ts",
       "import": "./dist/collector/sources.js",
