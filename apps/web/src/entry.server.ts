@@ -9,6 +9,8 @@ import {
   AnalyticsStore,
   AnalyticsStoreMemory,
 } from "@hypertask-analytics/database/analytics-store";
+import type { D1DatabaseLike } from "@hypertask-analytics/database/analytics-store-d1";
+import { analyticsStoreD1Layer } from "@hypertask-analytics/database/analytics-store-d1";
 import { Effect, Layer, ManagedRuntime, Schema } from "effect";
 import { HtmlServer } from "effect/ui/html";
 import overviewEffectUiAssets from "virtual:overview-effect-ui-assets";
@@ -437,11 +439,62 @@ export const createWebsiteHandler = (options: WebsiteHandlerOptions = {}) => {
   };
 };
 
+export interface WebsiteWorkerEnv {
+  readonly ACCESS_POLICY_AUD?: string | undefined;
+  readonly ACCESS_TEAM_DOMAIN?: string | undefined;
+  readonly ANALYTICS_DB?: D1DatabaseLike | undefined;
+  readonly ASSETS?:
+    | { readonly fetch: (request: Request) => Promise<Response> }
+    | undefined;
+  readonly ROLLUP_PUBLISHER_CLIENT_ID?: string | undefined;
+  readonly ROLLUP_PUBLISHER_TOKEN?: string | undefined;
+}
+
 const defaultWebsite = createWebsiteHandler();
 
 export const prerenderPaths = ["/"];
 
-export const createWebsiteFetch = (request: Request) =>
-  defaultWebsite.fetch(request);
+const isStaticAssetPath = (pathname: string) =>
+  pathname.startsWith("/assets/") || pathname.startsWith("/favicon");
+
+const hasWorkerEnvBindings = (env: WebsiteWorkerEnv) =>
+  env.ANALYTICS_DB !== undefined ||
+  env.ACCESS_TEAM_DOMAIN !== undefined ||
+  env.ACCESS_POLICY_AUD !== undefined ||
+  env.ROLLUP_PUBLISHER_CLIENT_ID !== undefined ||
+  env.ROLLUP_PUBLISHER_TOKEN !== undefined;
+
+const websiteHandlerForEnv = (env: WebsiteWorkerEnv) =>
+  createWebsiteHandler({
+    accessPolicyAud: env.ACCESS_POLICY_AUD,
+    accessTeamDomain: env.ACCESS_TEAM_DOMAIN,
+    rollupPublisherClientId: env.ROLLUP_PUBLISHER_CLIENT_ID,
+    rollupPublisherToken: env.ROLLUP_PUBLISHER_TOKEN,
+    storeLayer:
+      env.ANALYTICS_DB === undefined
+        ? AnalyticsStoreMemory
+        : analyticsStoreD1Layer(env.ANALYTICS_DB),
+  });
+
+export const createWebsiteFetch = (
+  request: Request,
+  env?: WebsiteWorkerEnv
+) => {
+  if (env === undefined) {
+    return defaultWebsite.fetch(request);
+  }
+
+  const { pathname } = new URL(request.url);
+
+  if (env.ASSETS !== undefined && isStaticAssetPath(pathname)) {
+    return env.ASSETS.fetch(request);
+  }
+
+  if (hasWorkerEnvBindings(env)) {
+    return websiteHandlerForEnv(env).fetch(request);
+  }
+
+  return defaultWebsite.fetch(request);
+};
 
 export default { fetch: createWebsiteFetch };

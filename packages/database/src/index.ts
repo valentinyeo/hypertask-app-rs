@@ -2,6 +2,17 @@ export { RunLog, runLogLayer } from "./run-log.js";
 
 export { AnalyticsStore, AnalyticsStoreMemory } from "./analytics-store.js";
 
+export { analyticsStoreD1Layer } from "./analytics-store-d1.js";
+
+export type {
+  D1DatabaseLike,
+  D1MutationResultLike,
+  D1PreparedStatementLike,
+  D1ResultLike,
+  D1Row,
+  D1SqlValue,
+} from "./analytics-store-d1.js";
+
 export { DatabaseVendor } from "./vendor.js";
 
 export type { DatabaseVendorResource } from "./vendor.js";

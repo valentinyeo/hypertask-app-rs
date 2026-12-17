@@ -1,0 +1,49 @@
+name: Nightly Rollup
+
+on:
+  schedule:
+    - cron: "15 4 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the rollup summary without writing output
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  rollup:
+    if: github.event_name == 'workflow_dispatch' || vars.NIGHTLY_ROLLUP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      STRIPE_KEY: ${{ secrets.STRIPE_KEY }}
+      POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+      ROLLUP_TARGET_URL: ${{ secrets.ROLLUP_TARGET_URL }}
+      ROLLUP_PUBLISHER_TOKEN: ${{ secrets.ROLLUP_PUBLISHER_TOKEN }}
+      ROLLUP_PUBLISHER_CLIENT_ID: ${{ secrets.ROLLUP_PUBLISHER_CLIENT_ID }}
+      ROLLUP_CF_ACCESS_CLIENT_ID: ${{ secrets.ROLLUP_CF_ACCESS_CLIENT_ID }}
+      ROLLUP_CF_ACCESS_CLIENT_SECRET: ${{ secrets.ROLLUP_CF_ACCESS_CLIENT_SECRET }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Use Node.js 24.18.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.18.0
+      - name: Enable corepack pnpm
+        run: corepack enable && corepack prepare pnpm@11.29.0 --activate
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm turbo run build --concurrency=2
+      - name: Run nightly rollup
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node scripts/run-nightly-rollup.ts --dry-run
+          else
+            node scripts/run-nightly-rollup.ts
+          fi

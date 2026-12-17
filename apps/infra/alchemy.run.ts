@@ -1,4 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import { D1 } from "@hypertask-analytics/database/d1";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 
@@ -15,5 +16,5 @@ export default Alchemy.Stack(
     const website = yield* Website;
 
     return { websiteUrl: website.url };
-  })
+  }).pipe(Effect.provide(D1({ id: "hypertask-analytics" })))
 );
