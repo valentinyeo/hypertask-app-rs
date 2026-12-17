@@ -81,21 +81,30 @@ const StripeCoupon = Schema.Struct({
   percent_off: Schema.optional(Schema.NullOr(Schema.Finite)),
 });
 
+const StripeCouponRef = Schema.Union([Schema.String, StripeCoupon]);
+
 const StripePromotionCode = Schema.Struct({
-  coupon: Schema.optional(Schema.NullOr(StripeCoupon)),
+  coupon: Schema.optional(Schema.NullOr(StripeCouponRef)),
 });
 
+const StripePromotionCodeRef = Schema.Union([
+  Schema.String,
+  StripePromotionCode,
+]);
+
 const StripeDiscount = Schema.Struct({
-  coupon: Schema.optional(Schema.NullOr(StripeCoupon)),
-  promotion_code: Schema.optional(Schema.NullOr(StripePromotionCode)),
+  coupon: Schema.optional(Schema.NullOr(StripeCouponRef)),
+  promotion_code: Schema.optional(Schema.NullOr(StripePromotionCodeRef)),
   source: Schema.optional(
     Schema.NullOr(
       Schema.Struct({
-        coupon: Schema.optional(Schema.NullOr(StripeCoupon)),
+        coupon: Schema.optional(Schema.NullOr(StripeCouponRef)),
       })
     )
   ),
 });
+
+const StripeDiscountRef = Schema.Union([Schema.String, StripeDiscount]);
 
 const StripeMetadataValue = Schema.Union([
   Schema.String,
@@ -133,8 +142,8 @@ const StripeSubscriptionItem = Schema.Struct({
 const StripeSubscription = Schema.Struct({
   created: Schema.Finite,
   customer: StripeCustomerRef,
-  discount: Schema.optional(Schema.NullOr(StripeDiscount)),
-  discounts: Schema.optional(Schema.NullOr(Schema.Array(StripeDiscount))),
+  discount: Schema.optional(Schema.NullOr(StripeDiscountRef)),
+  discounts: Schema.optional(Schema.NullOr(Schema.Array(StripeDiscountRef))),
   id: Schema.String,
   items: Schema.optional(
     Schema.NullOr(
@@ -190,11 +199,11 @@ const PostHogQueryResponse = Schema.Struct({
   results: Schema.Array(PostHogQueryRow),
 });
 
-type StripeCouponType = typeof StripeCoupon.Type;
+type StripeCouponRefType = typeof StripeCouponRef.Type;
 
 type StripeCustomerObjectType = typeof StripeCustomerObject.Type;
 
-type StripeDiscountType = typeof StripeDiscount.Type;
+type StripeDiscountRefType = typeof StripeDiscountRef.Type;
 
 type StripeInvoiceType = typeof StripeInvoice.Type;
 
@@ -504,16 +513,43 @@ const customerDetailsOf = (
   };
 };
 
-const couponIsFullDiscount = (coupon: StripeCouponType | null | undefined) => {
-  const percentOff = coupon?.percent_off;
+const decodeCouponObject = Schema.decodeUnknownOption(StripeCoupon);
+
+const decodePromotionCodeObject =
+  Schema.decodeUnknownOption(StripePromotionCode);
+
+const decodeDiscountObject = Schema.decodeUnknownOption(StripeDiscount);
+
+const couponIsFullDiscount = (
+  coupon: StripeCouponRefType | null | undefined
+) => {
+  const decoded = decodeCouponObject(coupon);
+
+  if (Option.isNone(decoded)) {
+    return false;
+  }
+
+  const percentOff = decoded.value.percent_off;
 
   return percentOff !== undefined && percentOff !== null && percentOff >= 100;
 };
 
-const discountIsFull = (discount: StripeDiscountType) =>
-  couponIsFullDiscount(discount.coupon) ||
-  couponIsFullDiscount(discount.promotion_code?.coupon) ||
-  couponIsFullDiscount(discount.source?.coupon);
+const discountIsFull = (discount: StripeDiscountRefType) => {
+  const decoded = decodeDiscountObject(discount);
+
+  if (Option.isNone(decoded)) {
+    return false;
+  }
+
+  const promo = decodePromotionCodeObject(decoded.value.promotion_code);
+  const promoCoupon = Option.isSome(promo) ? promo.value.coupon : undefined;
+
+  return (
+    couponIsFullDiscount(decoded.value.coupon) ||
+    couponIsFullDiscount(promoCoupon) ||
+    couponIsFullDiscount(decoded.value.source?.coupon)
+  );
+};
 
 const isCompedSubscription = (subscription: StripeSubscriptionType) => {
   if (
