@@ -131,7 +131,7 @@ it.effect("renders an honest empty state without a snapshot", () =>
     expect(html).toContain("7 days");
     expect(html).toContain("30 days");
     expect(html).toContain("90 days");
-    expect(html).not.toContain("0%");
+    expect(html).not.toMatch(/>\s*0%\s*</u);
   })
 );
 

@@ -66,7 +66,7 @@ const build = () => {
 };
 
 it.live(
-  "builds the production Website bundle with the overview and health route",
+  "builds the production Website bundle with all five HTML routes and health",
   () =>
     Effect.scoped(
       Effect.gen(function* checkProductionBundle() {
@@ -80,6 +80,7 @@ it.live(
 
         expect(output.html).toMatch(/<h1[^>]*>Hypertask Analytics<\/h1>/u);
         expect(output.html).toContain(`<title>Hypertask Analytics</title>`);
+        expect(output.html).toContain('aria-label="Primary navigation"');
         expect(output.html).toMatch(
           /<script type="module"[^>]+src="\/assets\//u
         );
@@ -110,6 +111,44 @@ it.live(
         expect(yield* Effect.promise(() => homeResponse.text())).toContain(
           "Hypertask Analytics"
         );
+
+        const growthResponse = yield* Effect.promise(() =>
+          worker.default.fetch(new Request("https://analytics.test/growth"))
+        );
+
+        expect(growthResponse.status).toBe(200);
+        expect(yield* Effect.promise(() => growthResponse.text())).toContain(
+          "<title>Growth &amp; Cohorts | Hypertask Analytics</title>"
+        );
+
+        const customersResponse = yield* Effect.promise(() =>
+          worker.default.fetch(new Request("https://analytics.test/customers"))
+        );
+
+        expect(customersResponse.status).toBe(200);
+        expect(yield* Effect.promise(() => customersResponse.text())).toContain(
+          "<title>Customers &amp; Margin | Hypertask Analytics</title>"
+        );
+
+        const detailResponse = yield* Effect.promise(() =>
+          worker.default.fetch(
+            new Request("https://analytics.test/team/missing")
+          )
+        );
+
+        expect(detailResponse.status).toBe(404);
+        expect(yield* Effect.promise(() => detailResponse.text())).toContain(
+          "Customer not found"
+        );
+
+        const healthPageResponse = yield* Effect.promise(() =>
+          worker.default.fetch(new Request("https://analytics.test/health"))
+        );
+
+        expect(healthPageResponse.status).toBe(200);
+        expect(
+          yield* Effect.promise(() => healthPageResponse.text())
+        ).toContain("Product Health");
 
         const missingResponse = yield* Effect.promise(() =>
           worker.default.fetch(new Request("https://analytics.test/missing"))

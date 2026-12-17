@@ -15,10 +15,17 @@ const externalLinks = [
   { href: "https://app.hypertask.ai/project?id=15", label: "Board 15" },
 ] as const;
 
-const isActiveRoute = (activePath: string, href: string) =>
-  href === "/"
-    ? activePath === "/"
-    : activePath === href || activePath.startsWith(`${href}/`);
+const isActiveRoute = (activePath: string, href: string) => {
+  if (href === "/") {
+    return activePath === "/";
+  }
+
+  if (href === "/customers" && activePath.startsWith("/team/")) {
+    return true;
+  }
+
+  return activePath === href || activePath.startsWith(`${href}/`);
+};
 
 const primaryLinkClass = (active: boolean) =>
   active

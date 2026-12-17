@@ -38,6 +38,8 @@ jobs:
           node-version: 24.18.0
       - name: Enable corepack pnpm
         run: corepack enable && corepack prepare pnpm@11.29.0 --activate
+      - name: Formal verification
+        run: node .claude/skills/formal-verification/run.mjs
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Check, test, and build

@@ -7,6 +7,7 @@ import type {
   OverviewSourceStatusesValue,
   OverviewSourceStatusValue,
 } from "../client/overview/model.js";
+import { renderShellHeader } from "./shell.js";
 
 type OverviewHtml = Html.H<typeof OverviewMessage.Type>;
 
@@ -523,18 +524,23 @@ const outboundLinks = (h: OverviewHtml) =>
     );
 
 export const view = (h: OverviewHtml, model: OverviewModelValue) =>
-  h.main
-    .class("mx-auto max-w-[80ch] px-4 py-8")
+  h.div
+    .class("contents")
     .children(
-      h.header
-        .class("mb-section")
+      renderShellHeader(h, "/"),
+      h.main
+        .class("mx-auto max-w-[80ch] px-4 py-8")
         .children(
-          h.h1.class("text-foreground").children(model.heading),
-          h.p
-            .class("text-muted-foreground")
-            .children("Internal analytics overview.")
-        ),
-      kpiStrip(h, model),
-      waterfallSection(h, model),
-      outboundLinks(h)
+          h.header
+            .class("mb-section")
+            .children(
+              h.h1.class("text-foreground").children(model.heading),
+              h.p
+                .class("text-muted-foreground")
+                .children("Internal analytics overview.")
+            ),
+          kpiStrip(h, model),
+          waterfallSection(h, model),
+          outboundLinks(h)
+        )
     );

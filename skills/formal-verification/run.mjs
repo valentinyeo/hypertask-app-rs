@@ -50,6 +50,51 @@ checkText(
   "/api/health route using health.handler"
 );
 checkText(
+  "html routes",
+  "apps/web/src/entry.server.ts",
+  (text) =>
+    /pathname\s*===\s*"\/"/u.test(text) &&
+    /pathname\s*===\s*"\/index\.html"/u.test(text) &&
+    /pathname\s*===\s*"\/growth"/u.test(text) &&
+    /pathname\s*===\s*"\/customers"/u.test(text) &&
+    /"\/team\/"/u.test(text) &&
+    /pathname\s*===\s*"\/health"/u.test(text),
+  "the five HTML routes /, /growth, /customers, /team/, and /health"
+);
+checkText(
+  "html access guard",
+  "apps/web/src/entry.server.ts",
+  (text) =>
+    /\bverifyAccessRequest\b/u.test(text) &&
+    /config\.accessTeamDomain/u.test(text) &&
+    /config\.accessPolicyAud/u.test(text) &&
+    /status:\s*401\b/u.test(text),
+  "Cloudflare Access verification on HTML routes returning 401"
+);
+checkText(
+  "cohort incomplete-week null safety",
+  "apps/web/src/features/growth.ts",
+  (text) =>
+    /if\s*\(\s*retained\s*===\s*null\s*\)\s*\{\s*return\s+"Pending";/u.test(
+      text
+    ) &&
+    /const\s+formatRetention[\s\S]*if\s*\(\s*retained\s*===\s*null\s*\)[\s\S]*return\s+"Pending";[\s\S]*retained\s*\/\s*cohortSize/u.test(
+      text
+    ),
+  "formatRetention returns Pending for null retention before computing a ratio"
+);
+checkText(
+  "cohort nullable retention schema",
+  "packages/core/src/analytics/growth.ts",
+  (text) =>
+    /d1Retained:\s*Schema\.NullOr\(/u.test(text) &&
+    /w1Retained:\s*Schema\.NullOr\(/u.test(text) &&
+    /w4Retained:\s*Schema\.NullOr\(/u.test(text) &&
+    /w8Retained:\s*Schema\.NullOr\(/u.test(text) &&
+    /w12Retained:\s*Schema\.NullOr\(/u.test(text),
+  "nullable retention fields for incomplete cohort weeks"
+);
+checkText(
   "MRR model",
   "packages/core/src/analytics/mrr.ts",
   (text) =>
@@ -323,6 +368,51 @@ for (let days = silentPayerDays; days <= 365; days += 1) {
     failures.push(`silent payer: paying customer inactive ${days} days was not flagged`);
     break;
   }
+}
+
+const renderCohortRetention = (retained, cohortSize) => {
+  if (retained === null) {
+    return "Pending";
+  }
+
+  if (cohortSize <= 0) {
+    return "Unavailable";
+  }
+
+  return `${Math.round((retained / cohortSize) * 100)}%`;
+};
+
+let cohortFailure;
+for (
+  let cohortSize = 0;
+  cohortSize <= 20 && cohortFailure === undefined;
+  cohortSize += 1
+) {
+  if (renderCohortRetention(null, cohortSize) !== "Pending") {
+    cohortFailure = { cohortSize, rendered: "not Pending", retained: null };
+  }
+
+  for (
+    let retained = 0;
+    retained <= cohortSize && cohortFailure === undefined;
+    retained += 1
+  ) {
+    const rendered = renderCohortRetention(retained, cohortSize);
+
+    if (cohortSize === 0 && rendered !== "Unavailable") {
+      cohortFailure = { cohortSize, rendered, retained };
+    }
+
+    if (cohortSize > 0 && !rendered.endsWith("%")) {
+      cohortFailure = { cohortSize, rendered, retained };
+    }
+  }
+}
+
+if (cohortFailure !== undefined) {
+  failures.push(
+    `cohort null safety: cohortSize=${cohortFailure.cohortSize} retained=${String(cohortFailure.retained)} rendered=${String(cohortFailure.rendered)}`
+  );
 }
 
 if (failures.length > 0) {

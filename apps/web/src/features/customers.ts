@@ -22,6 +22,7 @@ import {
   summarizeCustomers,
   CustomersMessage,
 } from "../client/customers/model.js";
+import { renderShellHeader } from "./shell.js";
 
 type CustomersHtml = Html.H<typeof CustomersMessage.Type>;
 
@@ -340,23 +341,28 @@ export const view = (h: CustomersHtml, model: CustomersModelValue) => {
 
   const summary = summarizeCustomers(filteredCustomers);
 
-  return h.main
-    .class("mx-auto max-w-[180ch] px-4 py-8")
+  return h.div
+    .class("contents")
     .children(
-      h.header
-        .class("mb-section flex flex-col gap-2")
+      renderShellHeader(h, "/customers"),
+      h.main
+        .class("mx-auto max-w-[180ch] px-4 py-8")
         .children(
-          h.h1.class("m-0 text-foreground").children("Customers & Margin"),
-          h.p
-            .class("m-0 text-muted-foreground")
+          h.header
+            .class("mb-section flex flex-col gap-2")
             .children(
-              model.date === null
-                ? "Customer health, revenue, and AI margin from the latest daily rollup."
-                : `Customer health, revenue, and AI margin from the ${model.date} daily rollup.`
-            )
-        ),
-      renderFilterBar(h, model),
-      renderSummary(h, summary),
-      renderActiveTable(h, model, filteredCustomers)
+              h.h1.class("m-0 text-foreground").children("Customers & Margin"),
+              h.p
+                .class("m-0 text-muted-foreground")
+                .children(
+                  model.date === null
+                    ? "Customer health, revenue, and AI margin from the latest daily rollup."
+                    : `Customer health, revenue, and AI margin from the ${model.date} daily rollup.`
+                )
+            ),
+          renderFilterBar(h, model),
+          renderSummary(h, summary),
+          renderActiveTable(h, model, filteredCustomers)
+        )
     );
 };
