@@ -1312,6 +1312,6 @@ export const publishDailyRollup = Effect.fn("Collector.publishDailyRollup")(
       );
     }
 
-    return undefined;
+    return response.status;
   }
 );
