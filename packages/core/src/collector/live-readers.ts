@@ -1303,7 +1303,7 @@ export const publishDailyRollup = Effect.fn("Collector.publishDailyRollup")(
     );
 
     if (response.status >= 400) {
-      yield* Effect.fail(
+      return yield* Effect.fail(
         new CollectorSourceError({
           cause: `HTTP ${response.status}`,
           detail: `The daily rollup publish request returned HTTP ${response.status}. The rollup endpoint rejected the payload. Fix: verify \`ROLLUP_PUBLISHER_TOKEN\`, \`ROLLUP_CF_ACCESS_CLIENT_ID\`, and \`ROLLUP_CF_ACCESS_CLIENT_SECRET\`, then rerun \`scripts/run-nightly-rollup.ts\`.`,
