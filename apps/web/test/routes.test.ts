@@ -592,6 +592,7 @@ it.effect("wires Worker env bindings for Access and D1", () =>
 
     const payload = makePayload();
     const db = makeFakeAnalyticsDb(payload);
+
     const customers = yield* Effect.promise(() =>
       createWebsiteFetch(new Request("https://analytics.test/customers"), {
         ANALYTICS_DB: db,

@@ -256,6 +256,7 @@ const queryAll = (
 ): D1ResultLike => {
   if (kind === "listMrrHistory") {
     const limit = numberValue(at(values, 0));
+
     const sorted = [...state.mrr.values()].toSorted((left, right) =>
       compareText(textValue(right.date ?? null), textValue(left.date ?? null))
     );
@@ -305,6 +306,7 @@ const queryFirst = (
 
   if (kind === "latestGrowth") {
     const windowDays = numberValue(at(values, 0));
+
     const matches = [...state.growth.values()].filter(
       (row) => numberValue(row.windowDays ?? null) === windowDays
     );
@@ -344,6 +346,7 @@ const makeFakeD1 = () => {
     productHealth: new Map(),
     rollups: new Map(),
   };
+
   const executors = new WeakMap<D1PreparedStatementLike, () => void>();
 
   const makeStatement = (
@@ -361,7 +364,9 @@ const makeFakeD1 = () => {
       },
     };
 
-    executors.set(statement, () => applyMutation(state, kind, values));
+    executors.set(statement, () => {
+      applyMutation(state, kind, values);
+    });
 
     return statement;
   };
@@ -520,10 +525,12 @@ it.effect("returns null and empty reads on an empty D1 database", () => {
 it.effect("upserts a rollup idempotently and reads every projection", () => {
   const { db, state } = makeFakeD1();
   const customer = makeCustomer("cust-1", "2026-12-16");
+
   const olderCustomer = makeCustomer("cust-1", "2026-12-15", {
     mrrCents: 4000,
     name: "Older Customer",
   });
+
   const older = makePayload("2026-12-15", 4000, [olderCustomer]);
   const payload = makePayload("2026-12-16", 5000, [customer]);
 

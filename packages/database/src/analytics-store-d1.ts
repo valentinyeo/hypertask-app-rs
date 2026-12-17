@@ -26,17 +26,17 @@ export interface D1MutationResultLike {
 }
 
 export interface D1PreparedStatementLike {
-  all(): Promise<D1ResultLike>;
-  bind(...values: D1SqlValue[]): D1PreparedStatementLike;
-  first(): Promise<D1Row | null>;
-  run(): Promise<D1MutationResultLike>;
+  readonly all: () => Promise<D1ResultLike>;
+  readonly bind: (...values: D1SqlValue[]) => D1PreparedStatementLike;
+  readonly first: () => Promise<D1Row | null>;
+  readonly run: () => Promise<D1MutationResultLike>;
 }
 
 export interface D1DatabaseLike {
-  batch(
+  readonly batch: (
     statements: D1PreparedStatementLike[]
-  ): Promise<readonly D1MutationResultLike[]>;
-  prepare(sql: string): D1PreparedStatementLike;
+  ) => Promise<readonly D1MutationResultLike[]>;
+  readonly prepare: (sql: string) => D1PreparedStatementLike;
 }
 
 const LimitSchema = Schema.Int.check(
@@ -250,6 +250,7 @@ const createD1AnalyticsStore = (db: D1DatabaseLike) =>
               new InvalidDatabaseInput({ cause, operation: "getCustomer" })
           )
         );
+
         const row = yield* runD1("getCustomer", () =>
           db.prepare(LATEST_CUSTOMER_SQL).bind(parsed).first()
         );
@@ -272,6 +273,7 @@ const createD1AnalyticsStore = (db: D1DatabaseLike) =>
               })
           )
         );
+
         const row = yield* runD1("getLatestGrowth", () =>
           db.prepare(LATEST_GROWTH_SQL).bind(parsed).first()
         );
@@ -341,12 +343,15 @@ const createD1AnalyticsStore = (db: D1DatabaseLike) =>
               new InvalidDatabaseInput({ cause, operation: "listCustomers" })
           )
         );
+
         const result = yield* runD1("listCustomers", () =>
           db.prepare(CUSTOMERS_BY_DATE_SQL).bind(parsed).all()
         );
 
-        return yield* Effect.forEach(result.results, (row) =>
-          withDatabaseError("listCustomers", decodeCustomerRow(row))
+        return yield* Effect.all(
+          result.results.map((row) =>
+            withDatabaseError("listCustomers", decodeCustomerRow(row))
+          )
         );
       }
     ),
@@ -361,12 +366,15 @@ const createD1AnalyticsStore = (db: D1DatabaseLike) =>
               })
           )
         );
+
         const result = yield* runD1("listMrrHistory", () =>
           db.prepare(MRR_HISTORY_SQL).bind(parsed).all()
         );
 
-        return yield* Effect.forEach(result.results, (row) =>
-          withDatabaseError("listMrrHistory", decodeMrrRow(row))
+        return yield* Effect.all(
+          result.results.map((row) =>
+            withDatabaseError("listMrrHistory", decodeMrrRow(row))
+          )
         );
       }
     ),
@@ -383,6 +391,7 @@ const createD1AnalyticsStore = (db: D1DatabaseLike) =>
               })
           )
         );
+
         const statements = buildRollupStatements(db, parsed);
 
         yield* runD1("upsertDailyRollup", () => db.batch(statements));
