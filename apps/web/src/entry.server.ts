@@ -57,6 +57,48 @@ const HEALTH_TITLE = "Product Health | Hypertask Analytics";
 
 const TEAM_PREFIX = "/team/";
 
+const PREVIEW_BASE_PATH = "/preview";
+
+const PREVIEW_HTML_REPLACEMENTS = [
+  ['href="/assets/', 'href="/preview/assets/'],
+  ['src="/assets/', 'src="/preview/assets/'],
+  ['href="/"', 'href="/preview"'],
+  ['href="/growth', 'href="/preview/growth'],
+  ['href="/customers', 'href="/preview/customers'],
+  ['href="/team', 'href="/preview/team'],
+  ['href="/health', 'href="/preview/health'],
+] as const;
+
+export const stripPreviewPrefix = (
+  pathname: string
+): { readonly basePath: "" | "/preview"; readonly innerPath: string } => {
+  if (pathname === PREVIEW_BASE_PATH || pathname === `${PREVIEW_BASE_PATH}/`) {
+    return { basePath: "/preview", innerPath: "/" };
+  }
+
+  if (pathname.startsWith(`${PREVIEW_BASE_PATH}/`)) {
+    return {
+      basePath: "/preview",
+      innerPath: pathname.slice(PREVIEW_BASE_PATH.length),
+    };
+  }
+
+  return { basePath: "", innerPath: pathname };
+};
+
+export const prefixPreviewHtml = (html: string) => {
+  let result = html;
+
+  for (const [from, to] of PREVIEW_HTML_REPLACEMENTS) {
+    result = result.replaceAll(from, to);
+  }
+
+  return result;
+};
+
+const previewHtml = (html: string, basePath: "" | "/preview") =>
+  basePath === "/preview" ? prefixPreviewHtml(html) : html;
+
 const escapeHtml = (value: string) =>
   value
     .replaceAll("&", "&amp;")
@@ -100,8 +142,13 @@ const renderPageDocument = (html: string, title: string) =>
     "</html>",
   ].join("\n");
 
-const htmlPageResponse = (html: string, title: string, status: number) =>
-  new Response(renderPageDocument(html, title), {
+const htmlPageResponse = (
+  html: string,
+  title: string,
+  status: number,
+  basePath: "" | "/preview"
+) =>
+  new Response(previewHtml(renderPageDocument(html, title), basePath), {
     headers: { "Content-Type": "text/html; charset=utf-8" },
     status,
   });
@@ -215,7 +262,9 @@ const decodeCustomerId = (encoded: string) => {
   }
 };
 
-const renderHome = Effect.fn("website.renderHome")(function* renderHome() {
+const renderHome = Effect.fn("website.renderHome")(function* renderHome(
+  basePath: "" | "/preview"
+) {
   const page = yield* renderOverviewPage();
 
   const handoff = yield* Schema.encodeEffect(OverviewHandoff)({
@@ -223,14 +272,16 @@ const renderHome = Effect.fn("website.renderHome")(function* renderHome() {
     state: page.state,
   });
 
-  return new Response(renderDocument(page.html, handoff), {
+  const html = renderDocument(page.html, handoff);
+
+  return new Response(previewHtml(html, basePath), {
     headers: { "Content-Type": "text/html; charset=utf-8" },
     status: 200,
   });
 });
 
 const renderGrowthRoute = Effect.fn("website.renderGrowthRoute")(
-  function* renderGrowthRoute(request: Request) {
+  function* renderGrowthRoute(request: Request, basePath: "" | "/preview") {
     const { searchParams } = new URL(request.url);
     const tab = parseGrowthTab(searchParams.get("tab"));
     const windowDays = parseGrowthWindow(searchParams.get("window"));
@@ -239,7 +290,7 @@ const renderGrowthRoute = Effect.fn("website.renderGrowthRoute")(
     const snapshot = latestRollup?.growth ?? null;
     const html = yield* renderGrowthPage(snapshot, { tab, windowDays });
 
-    return htmlPageResponse(html, GROWTH_TITLE, 200);
+    return htmlPageResponse(html, GROWTH_TITLE, 200, basePath);
   }
 );
 
@@ -261,7 +312,7 @@ const loadCustomersData = Effect.fnUntraced(function* loadCustomersData() {
 });
 
 const renderCustomersRoute = Effect.fn("website.renderCustomersRoute")(
-  function* renderCustomersRoute(request: Request) {
+  function* renderCustomersRoute(request: Request, basePath: "" | "/preview") {
     const { searchParams } = new URL(request.url);
     const segment = parseCustomerSegment(searchParams.get("segment"));
     const groupBy = parseCustomerGroup(searchParams.get("group"));
@@ -276,19 +327,27 @@ const renderCustomersRoute = Effect.fn("website.renderCustomersRoute")(
       initialSegment: segment,
     });
 
-    return htmlPageResponse(html, CUSTOMERS_TITLE, 200);
+    return htmlPageResponse(html, CUSTOMERS_TITLE, 200, basePath);
   }
 );
 
 const renderCustomerDetailRoute = Effect.fn(
   "website.renderCustomerDetailRoute"
-)(function* renderCustomerDetailRoute(encodedCustomerId: string) {
+)(function* renderCustomerDetailRoute(
+  encodedCustomerId: string,
+  basePath: "" | "/preview"
+) {
   const customerId = decodeCustomerId(encodedCustomerId);
 
   if (customerId === null) {
     const missingHtml = yield* renderCustomerDetailPage({ customer: null });
 
-    return htmlPageResponse(missingHtml, CUSTOMER_NOT_FOUND_TITLE, 404);
+    return htmlPageResponse(
+      missingHtml,
+      CUSTOMER_NOT_FOUND_TITLE,
+      404,
+      basePath
+    );
   }
 
   const store = yield* AnalyticsStore;
@@ -296,20 +355,25 @@ const renderCustomerDetailRoute = Effect.fn(
   const html = yield* renderCustomerDetailPage({ customer });
 
   if (customer === null) {
-    return htmlPageResponse(html, CUSTOMER_NOT_FOUND_TITLE, 404);
+    return htmlPageResponse(html, CUSTOMER_NOT_FOUND_TITLE, 404, basePath);
   }
 
-  return htmlPageResponse(html, `${customer.name} | ${OVERVIEW_TITLE}`, 200);
+  return htmlPageResponse(
+    html,
+    `${customer.name} | ${OVERVIEW_TITLE}`,
+    200,
+    basePath
+  );
 });
 
 const renderHealthRoute = Effect.fn("website.renderHealthRoute")(
-  function* renderHealthRoute() {
+  function* renderHealthRoute(basePath: "" | "/preview") {
     const store = yield* AnalyticsStore;
     const latestRollup = yield* store.getLatestRollup().pipe(Effect.orDie);
     const snapshot = latestRollup?.productHealth ?? null;
     const html = yield* renderProductHealthPage(snapshot);
 
-    return htmlPageResponse(html, HEALTH_TITLE, 200);
+    return htmlPageResponse(html, HEALTH_TITLE, 200, basePath);
   }
 );
 
@@ -366,19 +430,32 @@ const htmlAccessGate = Effect.fnUntraced(function* htmlAccessGate(
   );
 });
 
+const requestWithInnerPath = (request: Request, innerPath: string) => {
+  const url = new URL(request.url);
+
+  if (url.pathname === innerPath) {
+    return request;
+  }
+
+  url.pathname = innerPath;
+
+  return new Request(url, request);
+};
+
 const renderRequest = Effect.fn("website.renderRequest")(
   function* renderRequest(request: Request, options: WebsiteHandlerOptions) {
     const { pathname } = new URL(request.url);
+    const { basePath, innerPath } = stripPreviewPrefix(pathname);
 
-    if (pathname === "/api/health") {
+    if (innerPath === "/api/health") {
       const payload = yield* health.handler({});
 
       return Response.json(payload);
     }
 
     if (
-      pathname === "/api/rollup/daily" ||
-      pathname.startsWith("/api/analytics/")
+      innerPath === "/api/rollup/daily" ||
+      innerPath.startsWith("/api/analytics/")
     ) {
       const config = yield* AppConfig;
 
@@ -391,10 +468,13 @@ const renderRequest = Effect.fn("website.renderRequest")(
         teamDomain: config.accessTeamDomain,
       } satisfies PublisherVerifyOptions;
 
-      return yield* routeAnalyticsRequest(request, authOptions);
+      return yield* routeAnalyticsRequest(
+        requestWithInnerPath(request, innerPath),
+        authOptions
+      );
     }
 
-    const route = htmlRouteFor(pathname);
+    const route = htmlRouteFor(innerPath);
 
     if (route === null) {
       return new Response("Not found", { status: 404 });
@@ -407,22 +487,25 @@ const renderRequest = Effect.fn("website.renderRequest")(
     }
 
     if (route.kind === "home") {
-      return yield* renderHome();
+      return yield* renderHome(basePath);
     }
 
     if (route.kind === "growth") {
-      return yield* renderGrowthRoute(request);
+      return yield* renderGrowthRoute(request, basePath);
     }
 
     if (route.kind === "customers") {
-      return yield* renderCustomersRoute(request);
+      return yield* renderCustomersRoute(request, basePath);
     }
 
     if (route.kind === "customer-detail") {
-      return yield* renderCustomerDetailRoute(route.encodedCustomerId);
+      return yield* renderCustomerDetailRoute(
+        route.encodedCustomerId,
+        basePath
+      );
     }
 
-    return yield* renderHealthRoute();
+    return yield* renderHealthRoute(basePath);
   }
 );
 
@@ -485,8 +568,16 @@ export const createWebsiteFetch = (
   }
 
   const { pathname } = new URL(request.url);
+  const { basePath, innerPath } = stripPreviewPrefix(pathname);
 
-  if (env.ASSETS !== undefined && isStaticAssetPath(pathname)) {
+  if (env.ASSETS !== undefined && isStaticAssetPath(innerPath)) {
+    if (basePath === "/preview") {
+      const assetUrl = new URL(request.url);
+      assetUrl.pathname = innerPath;
+
+      return env.ASSETS.fetch(new Request(assetUrl, request));
+    }
+
     return env.ASSETS.fetch(request);
   }
 

@@ -363,6 +363,15 @@ const expectShell = (html: string) => {
   expect(html).toContain('href="/health"');
 };
 
+const expectPreviewShell = (html: string) => {
+  expect(html.split(NAV_LABEL).length - 1).toBe(1);
+  expect(currentRouteCount(html)).toBe(1);
+  expect(html).toContain('href="/preview"');
+  expect(html).toContain('href="/preview/growth"');
+  expect(html).toContain('href="/preview/customers"');
+  expect(html).toContain('href="/preview/health"');
+};
+
 const populatedHandler = Effect.fnUntraced(function* populatedHandler() {
   const store = yield* AnalyticsStore;
 
@@ -607,6 +616,81 @@ it.effect("wires Worker env bindings for Access and D1", () =>
     expect(html).toContain("Alpha At Risk");
     expect(html).toContain("Alpha Paying");
   })
+);
+
+it.effect("serves every route under the /preview path mount", () =>
+  Effect.gen(function* servesPreviewRoutes() {
+    const handler = yield* populatedHandler();
+
+    const overview = yield* fetchRoute(handler, "/preview");
+
+    expect(overview.status).toBe(200);
+
+    const overviewHtml = yield* textOf(overview);
+
+    expect(overviewHtml).toContain("<title>Hypertask Analytics</title>");
+    expect(overviewHtml).toContain('href="/preview/assets/');
+    expect(overviewHtml).toContain('src="/preview/assets/');
+    expectPreviewShell(overviewHtml);
+
+    const growth = yield* fetchRoute(handler, "/preview/growth");
+
+    expect(growth.status).toBe(200);
+    expectPreviewShell(yield* textOf(growth));
+
+    const customers = yield* fetchRoute(handler, "/preview/customers");
+
+    expect(customers.status).toBe(200);
+
+    const customersHtml = yield* textOf(customers);
+
+    expectPreviewShell(customersHtml);
+    expect(customersHtml).toContain('href="/preview/team/cust-risk"');
+
+    const health = yield* fetchRoute(handler, "/preview/health");
+
+    expect(health.status).toBe(200);
+    expectPreviewShell(yield* textOf(health));
+
+    const healthApi = yield* fetchRoute(handler, "/preview/api/health");
+
+    expect(healthApi.status).toBe(200);
+    expect(yield* Effect.promise(() => healthApi.json())).toEqual({
+      service: "hypertask-analytics",
+      status: "ok",
+    });
+  }).pipe(Effect.provide(AnalyticsStoreMemory))
+);
+
+it.effect(
+  "delegates /preview assets to the ASSETS binding without the prefix",
+  () =>
+    Effect.gen(function* delegatesPreviewAssets() {
+      const requestedPaths: string[] = [];
+
+      const assets = {
+        fetch: (request: Request) => {
+          requestedPaths.push(new URL(request.url).pathname);
+
+          return Promise.resolve(
+            new Response("body { color: red; }", {
+              headers: { "Content-Type": "text/css" },
+            })
+          );
+        },
+      };
+
+      const response = yield* Effect.promise(() =>
+        createWebsiteFetch(
+          new Request("https://analytics.test/preview/assets/test.css"),
+          { ASSETS: assets }
+        )
+      );
+
+      expect(response.status).toBe(200);
+      expect(requestedPaths).toEqual(["/assets/test.css"]);
+      expect(yield* textOf(response)).toContain("color: red");
+    })
 );
 
 it.effect("enforces Cloudflare Access on HTML routes when configured", () =>
