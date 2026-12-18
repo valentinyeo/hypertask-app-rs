@@ -14,6 +14,8 @@
       "/customers",
       "/team/*",
       "/health",
+      "/preview",
+      "/preview/*",
       "/api/*",
     ],
   },
@@ -32,12 +34,15 @@
   ],
   "env": {
     "preview": {
-      "name": "hypertask-analytics-preview",
-      "workers_dev": true,
+      "name": "hypertask-analytics-rs",
+      "workers_dev": false,
       "vars": {
         "ACCESS_TEAM_DOMAIN": "https://hypertask.cloudflareaccess.com",
         "ACCESS_POLICY_AUD": "fea6a655fffebd4c7ef1eaa443e7ac559ededcce151175df17f0171d6cae8b75", // gitleaks:allow trufflehog:ignore
       },
+      "routes": [
+        { "pattern": "hypertask.app/preview*", "zone_name": "hypertask.app" },
+      ],
       "d1_databases": [
         {
           "binding": "ANALYTICS_DB",

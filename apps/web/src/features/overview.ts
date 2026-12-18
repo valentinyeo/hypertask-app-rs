@@ -152,7 +152,7 @@ const sourceStatusItem = (
   h.li
     .key(definition.key)
     .class(
-      `inline-flex items-center gap-1 border px-1 py-0.5 text-xs ${statusBadgeClass(status)}`
+      `inline-flex shrink-0 items-center gap-1 whitespace-nowrap border px-1 py-0.5 text-xs ${statusBadgeClass(status)}`
     )
     .children(
       h.span.class("text-muted-foreground").children(`${definition.label}: `),
