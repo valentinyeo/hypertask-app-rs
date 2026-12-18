@@ -69,9 +69,12 @@ const PREVIEW_HTML_REPLACEMENTS = [
   ['href="/health', 'href="/preview/health'],
 ] as const;
 
-export const stripPreviewPrefix = (
-  pathname: string
-): { readonly basePath: "" | "/preview"; readonly innerPath: string } => {
+export interface PreviewPathMatch {
+  readonly basePath: "" | "/preview";
+  readonly innerPath: string;
+}
+
+export const stripPreviewPrefix = (pathname: string): PreviewPathMatch => {
   if (pathname === PREVIEW_BASE_PATH || pathname === `${PREVIEW_BASE_PATH}/`) {
     return { basePath: "/preview", innerPath: "/" };
   }
