@@ -57,7 +57,6 @@
       },
       "routes": [
         { "pattern": "hypertask.app/*", "zone_name": "hypertask.app" },
-        { "pattern": "analytics.hypertask.app", "custom_domain": true },
       ],
       "d1_databases": [
         {
